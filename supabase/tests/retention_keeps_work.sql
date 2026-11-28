@@ -101,6 +101,23 @@ values ('fa900020-0000-4000-8000-000000000001', 'fa900000-0000-4000-8000-0000000
 insert into public.problem_themes (problem_id, theme, source, detector)
 values ('fa900020-0000-4000-8000-000000000001', (select min(code) from public.issue_themes), 'manual', 'manual');
 
+-- A case of that task's theme, long resolved, with its journal and its link (20261128130000): the
+-- control of the work is work too, never purged.
+insert into public.property_cases (id, host_id, family_id, theme, area, state, is_current, opened_at,
+                                   opened_by_rule, first_signal_on, fixed_at, resolved_at, resolved_note,
+                                   evaluated_at)
+values ('fa900060-0000-4000-8000-000000000001', 'fa900000-0000-4000-8000-00000000000a', 900090001,
+        (select min(code) from public.issue_themes), 'tech', 'resolved', false, now() - interval '400 days',
+        'task', current_date - 400, now() - interval '390 days', now() - interval '370 days', 'ok', now());
+insert into public.property_case_events (case_id, host_id, kind, at)
+values ('fa900060-0000-4000-8000-000000000001', 'fa900000-0000-4000-8000-00000000000a', 'opened',
+        now() - interval '400 days'),
+       ('fa900060-0000-4000-8000-000000000001', 'fa900000-0000-4000-8000-00000000000a', 'resolved',
+        now() - interval '370 days');
+insert into public.property_case_links (case_id, host_id, problem_id, unit_kind, is_signal, is_work, link_source)
+values ('fa900060-0000-4000-8000-000000000001', 'fa900000-0000-4000-8000-00000000000a',
+        'fa900020-0000-4000-8000-000000000001', 'task', true, true, 'auto');
+
 insert into public.resolution_plans (id, host_id, property_id, title, created_by)
 values ('fa900030-0000-4000-8000-000000000001', 'fa900000-0000-4000-8000-00000000000a', 900090001,
         'Synthetic plan', 'fa900002-0000-4000-8000-000000000002');
@@ -242,7 +259,8 @@ insert into work_tables values
   ('resolution_plans'), ('resolution_plan_steps'), ('supply_requests'), ('supply_request_items'),
   ('manager_boards'), ('manager_board_cards'), ('manager_board_steps'), ('manager_board_entries'),
   ('manager_board_columns'), ('manager_board_transfers'),
-  ('problem_additions'), ('board_tab_orders');
+  ('problem_additions'), ('board_tab_orders'),
+  ('property_cases'), ('property_case_events'), ('property_case_links');
 
 create function pg_temp.fingerprint(p_table text) returns text language plpgsql as $fn$
 declare

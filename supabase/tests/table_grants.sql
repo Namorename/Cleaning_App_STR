@@ -148,7 +148,15 @@ insert into wanted values
   ('push_preferences',     'SELECT'),
   -- A person's own order of the board tabs (20261126160000): she reads and writes her own row
   -- and no other — RLS on auth.uid(); no DELETE (an empty order is the default one).
-  ('board_tab_orders',     'INSERT,SELECT,UPDATE');
+  ('board_tab_orders',     'INSERT,SELECT,UPDATE'),
+  -- The cases of «Качество объектов» (20261128130000): the office reads its company's; every write
+  -- goes through the case functions.
+  ('property_cases',       'SELECT'),
+  ('property_case_events', 'SELECT'),
+  ('property_case_links',  'SELECT'),
+  -- A review's link to the cleaning before its stay (20261128120000): managers and admins read it
+  -- (RLS is_full_manager); made by the intake trigger only.
+  ('review_cleaning_links', 'SELECT');
 
 create temp table actual as
 select grantee, table_name as relation,
