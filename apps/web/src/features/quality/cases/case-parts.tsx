@@ -38,7 +38,10 @@ export function CaseStepsLine({ row }: { row: Pick<CaseRow, 'state' | 'returns'>
   const { t } = useTranslation();
   const steps = caseSteps(row);
   return (
-    <ol aria-label={t('panel.quality.cases.labels.journal')} className="flex flex-wrap items-center gap-1 text-xs">
+    <ol
+      aria-label={t('panel.quality.cases.labels.journal')}
+      className="flex flex-wrap items-center gap-1 text-xs"
+    >
       {steps.map((step, index) => (
         <li key={`${step.key}-${index}`} className="flex items-center gap-1">
           {index === 0 ? null : (

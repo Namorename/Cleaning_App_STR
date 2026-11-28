@@ -47,7 +47,12 @@ export function caseName(
 }
 
 /** One line under the state: what the case waits for, or how it ended. */
-export function caseNextLine(row: CaseRow, t: Translate, language: Language, today: string): string {
+export function caseNextLine(
+  row: CaseRow,
+  t: Translate,
+  language: Language,
+  today: string,
+): string {
   const short = (day: string) => formatShortDay(day, language);
   switch (row.state) {
     case 'new':
@@ -61,7 +66,12 @@ export function caseNextLine(row: CaseRow, t: Translate, language: Language, tod
     case 'watching': {
       const needed = row.watch_stays_needed ?? 0;
       const seen = row.watch_stays_seen;
-      if (row.watch_until !== null && row.watch_until <= today && seen < needed && row.fixed_at !== null) {
+      if (
+        row.watch_until !== null &&
+        row.watch_until <= today &&
+        seen < needed &&
+        row.fixed_at !== null
+      ) {
         return t('panel.quality.cases.next.watchingDue', {
           seen,
           needed,
@@ -92,7 +102,10 @@ export function caseNextLine(row: CaseRow, t: Translate, language: Language, tod
         return t('panel.quality.cases.next.acceptedDue', { review: short(row.review_on) });
       }
       return t('panel.quality.cases.next.accepted', {
-        reason: row.decision_reason === null ? '' : t(`panel.quality.cases.reasons.${row.decision_reason}`),
+        reason:
+          row.decision_reason === null
+            ? ''
+            : t(`panel.quality.cases.reasons.${row.decision_reason}`),
         who: row.decided_by_name ?? '',
         date: row.decided_at === null ? '' : short(dayOf(row.decided_at)),
         review: row.review_on === null ? '' : short(row.review_on),
@@ -100,7 +113,10 @@ export function caseNextLine(row: CaseRow, t: Translate, language: Language, tod
     }
     case 'dismissed':
       return t('panel.quality.cases.next.dismissed', {
-        reason: row.decision_reason === null ? '' : t(`panel.quality.cases.reasons.${row.decision_reason}`),
+        reason:
+          row.decision_reason === null
+            ? ''
+            : t(`panel.quality.cases.reasons.${row.decision_reason}`),
         who: row.decided_by_name ?? '',
         date: row.decided_at === null ? '' : short(dayOf(row.decided_at)),
       });
@@ -163,28 +179,44 @@ export function eventLine(
   const byHand = p.by === 'hand';
   switch (event.kind) {
     case 'opened':
-      return t('panel.quality.cases.events.opened', { rule: t(`panel.quality.cases.rule.${str(p.rule) ?? 'task'}`) });
+      return t('panel.quality.cases.events.opened', {
+        rule: t(`panel.quality.cases.rule.${str(p.rule) ?? 'task'}`),
+      });
     case 'signal':
       return t('panel.quality.cases.events.signal', { unit: unitWords });
     case 'returned':
-      return t('panel.quality.cases.events.returned', { unit: unitWords, returns: str(p.returns) ?? '' });
+      return t('panel.quality.cases.events.returned', {
+        unit: unitWords,
+        returns: str(p.returns) ?? '',
+      });
     case 'work_linked':
-      return t(byHand ? 'panel.quality.cases.events.work_linked_hand' : 'panel.quality.cases.events.work_linked', {
-        what: linkWhat(eventLink(event, detail.links), t),
-      });
+      return t(
+        byHand
+          ? 'panel.quality.cases.events.work_linked_hand'
+          : 'panel.quality.cases.events.work_linked',
+        {
+          what: linkWhat(eventLink(event, detail.links), t),
+        },
+      );
     case 'work_unlinked':
-      return t(byHand ? 'panel.quality.cases.events.work_unlinked_hand' : 'panel.quality.cases.events.work_unlinked', {
-        what: linkWhat(eventLink(event, detail.links), t),
-      });
+      return t(
+        byHand
+          ? 'panel.quality.cases.events.work_unlinked_hand'
+          : 'panel.quality.cases.events.work_unlinked',
+        {
+          what: linkWhat(eventLink(event, detail.links), t),
+        },
+      );
     case 'work_assigned':
       return t('panel.quality.cases.events.work_assigned');
     case 'work_cancelled':
       return t('panel.quality.cases.events.work_cancelled');
     case 'fixed': {
       const evidence = str(p.evidence) ?? 'confirmed';
-      const photos = typeof p.photos === 'number' && p.photos > 0
-        ? ` · ${t('panel.quality.cases.events.photos', { count: p.photos })}`
-        : '';
+      const photos =
+        typeof p.photos === 'number' && p.photos > 0
+          ? ` · ${t('panel.quality.cases.events.photos', { count: p.photos })}`
+          : '';
       return `${t('panel.quality.cases.events.fixed', { evidence: t(`panel.quality.cases.evidence.${evidence}`) })}${photos}`;
     }
     case 'watch_started': {
@@ -201,7 +233,10 @@ export function eventLine(
       return notes.length === 0 ? line : `${line} · ${notes.join(', ')}`;
     }
     case 'stay_passed':
-      return t('panel.quality.cases.events.stay_passed', { seen: str(p.seen) ?? '', needed: str(p.needed) ?? '' });
+      return t('panel.quality.cases.events.stay_passed', {
+        seen: str(p.seen) ?? '',
+        needed: str(p.needed) ?? '',
+      });
     case 'watch_extended': {
       const until = str(p.until);
       return p.by === 'hand'
@@ -209,14 +244,21 @@ export function eventLine(
             days: str(p.days) ?? '',
             until: until === null ? '' : formatShortDay(until, language),
           })
-        : t('panel.quality.cases.events.watch_extended_stays', { seen: str(p.seen) ?? '', needed: str(p.needed) ?? '' });
+        : t('panel.quality.cases.events.watch_extended_stays', {
+            seen: str(p.seen) ?? '',
+            needed: str(p.needed) ?? '',
+          });
     }
     case 'resolved':
       return t(`panel.quality.cases.events.resolved_${str(p.note) ?? 'ok'}`);
     case 'accepted':
-      return t('panel.quality.cases.events.accepted', { reason: t(`panel.quality.cases.reasons.${str(p.reason) ?? ''}`) });
+      return t('panel.quality.cases.events.accepted', {
+        reason: t(`panel.quality.cases.reasons.${str(p.reason) ?? ''}`),
+      });
     case 'dismissed':
-      return t('panel.quality.cases.events.dismissed', { reason: t(`panel.quality.cases.reasons.${str(p.reason) ?? ''}`) });
+      return t('panel.quality.cases.events.dismissed', {
+        reason: t(`panel.quality.cases.reasons.${str(p.reason) ?? ''}`),
+      });
     case 'reopened':
       return t('panel.quality.cases.events.reopened');
     case 'state_set':

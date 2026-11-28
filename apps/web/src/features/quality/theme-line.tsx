@@ -114,14 +114,25 @@ export function ScopeThemeItem({ line }: { line: ThemeLine }) {
   return <ThemeFrame line={line} />;
 }
 
-/** A theme of a place, with what was done about it (§2.3: the fourth layer, an answer). */
-export function PlaceThemeItem({ line, action }: { line: PlaceThemeLine; action?: ReactNode }) {
+/**
+ * A theme of a place, with what was done about it (§2.3: the fourth layer, an answer). Its lead is
+ * its state; the place card puts its case's state there (docs/property-cases.md §6).
+ */
+export function PlaceThemeItem({
+  line,
+  action,
+  lead,
+}: {
+  line: PlaceThemeLine;
+  action?: ReactNode;
+  lead?: ReactNode;
+}) {
   const { t } = useTranslation();
   const language = useLanguage();
   const { openWork, closedOn } = line;
 
   return (
-    <ThemeFrame line={line} lead={<StateChip state={line.state} />}>
+    <ThemeFrame line={line} lead={lead ?? <StateChip state={line.state} />}>
       {openWork > 0 ? (
         <p className="text-xs text-muted-foreground">
           {t('panel.quality.work.open', { n: openWork })}

@@ -12,6 +12,9 @@ import { useLanguage } from '@/lib/use-language';
 
 import { qualityHref, readQualityWindow, writeQualityWindow } from './address';
 import { ReadingBand, ShortWindowBand, StaysBand } from './bands';
+import { PlaceCases, ThemeCaseLead } from './cases/place-cases';
+import type { CaseRow } from './cases/schema';
+import { usePlaceCases } from './cases/use-cases';
 import { TrustChip } from './chips';
 import { formatRating } from './format';
 import { MonthChart } from './month-chart';
@@ -72,9 +75,11 @@ interface ThemesBlockProps {
   lines: readonly PlaceThemeLine[];
   /** Said in place of the list when there is nothing in it. */
   emptyText?: string;
+  /** The place's cases: a theme shows its case's state (undefined while read). */
+  cases: readonly CaseRow[] | undefined;
 }
 
-function ThemesBlock({ title, place, lines, emptyText }: ThemesBlockProps) {
+function ThemesBlock({ title, place, lines, emptyText, cases }: ThemesBlockProps) {
   return (
     <section
       aria-label={title}
@@ -89,6 +94,7 @@ function ThemesBlock({ title, place, lines, emptyText }: ThemesBlockProps) {
             <PlaceThemeItem
               key={line.theme}
               line={line}
+              lead={<ThemeCaseLead theme={line.theme} state={line.state} cases={cases} />}
               action={
                 <ThemePlanButton placeId={place.id} placeName={place.name} theme={line.theme} />
               }
@@ -143,6 +149,7 @@ function PlaceCard({ card }: { card: QualityPlaceCard }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const view = placeCardOf(card);
+  const cases = usePlaceCases(card.place.id).data?.cases;
   const ratingNote =
     card.grain === 'week'
       ? t('panel.quality.rating.threeMonths', { from: formatDay(card.rating_from, language) })
@@ -164,17 +171,20 @@ function PlaceCard({ card }: { card: QualityPlaceCard }) {
             placeName={card.place.name}
             themes={view.important.map((line) => line.theme)}
           />
+          <PlaceCases placeId={card.place.id} />
           <ThemesBlock
             title={t('panel.quality.card.important')}
             place={card.place}
             lines={view.important}
             emptyText={t('panel.quality.card.noImportant')}
+            cases={cases}
           />
           {view.others.length === 0 ? null : (
             <ThemesBlock
               title={t('panel.quality.card.others')}
               place={card.place}
               lines={view.others}
+              cases={cases}
             />
           )}
         </>

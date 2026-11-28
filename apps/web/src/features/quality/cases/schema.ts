@@ -33,9 +33,7 @@ export const DISMISS_REASONS = [
   'not_quality',
 ] as const;
 export type CaseReason =
-  | (typeof ACCEPT_REASONS)[number]
-  | (typeof DISMISS_REASONS)[number]
-  | 'automation_wrong';
+  (typeof ACCEPT_REASONS)[number] | (typeof DISMISS_REASONS)[number] | 'automation_wrong';
 
 export const STUCK_REASONS = [
   'overdue',

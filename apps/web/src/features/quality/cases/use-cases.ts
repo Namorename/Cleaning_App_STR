@@ -66,7 +66,8 @@ export function useLinkCaseProblem(caseId: string) {
   const client = useSupabase();
   const settle = useSettle(caseId);
   return useMutation({
-    mutationFn: ({ problemId, link }: LinkVariables) => linkCaseProblem(client, caseId, problemId, link),
+    mutationFn: ({ problemId, link }: LinkVariables) =>
+      linkCaseProblem(client, caseId, problemId, link),
     onSuccess: settle,
   });
 }

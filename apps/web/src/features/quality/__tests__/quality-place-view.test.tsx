@@ -34,6 +34,12 @@ vi.mock('@/features/plans/place-plans', () => ({
   ThemePlanButton: () => null,
 }));
 
+// The cases are tested on their own (cases.test.tsx): here they are still being read, and the theme
+// lines keep their states.
+vi.mock('../cases/use-cases', () => ({
+  usePlaceCases: () => ({ data: undefined, isError: false, error: null }),
+}));
+
 import { QualityPlaceView } from '../quality-place-view';
 
 function answering(data: QualityPlaceCard | null): void {
@@ -93,8 +99,18 @@ describe('QualityPlaceView: the head of the card', () => {
     answering(cardOf({ themes: [themeOf({ reviews: 2, recent: 2 })] }));
     openCard();
 
+    // The window, and the filter of the cases (2026-11-28): reading only — a case is decided on its page.
     const pressable = screen.getAllByRole('button').map((button) => button.textContent);
-    expect(pressable).toEqual(['14 дней', '1 месяц', '3 месяца', '6 месяцев', '12 месяцев']);
+    expect(pressable).toEqual([
+      '14 дней',
+      '1 месяц',
+      '3 месяца',
+      '6 месяцев',
+      '12 месяцев',
+      'Открытые',
+      'Зависшие',
+      'Все',
+    ]);
   });
 });
 
