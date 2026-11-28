@@ -136,6 +136,8 @@ create table public.property_case_links (
   plan_step_id   uuid references public.resolution_plan_steps (id) on delete cascade,
   signal_id      uuid references public.guest_signals (id) on delete cascade,
   task_step_id   uuid references public.task_steps (id) on delete cascade,
+  -- A guest's chat message is kept only as its label (origin 'message', never rebuilt by the night).
+  issue_fact_id  uuid references public.issue_facts (id) on delete cascade,
   -- What it is: a task, a guest's review or message, a cleaner's comment, a bad aspect score, a step.
   unit_kind      text not null check (unit_kind in ('task', 'review', 'message', 'comment', 'score', 'step')),
   is_signal      boolean not null,
@@ -149,7 +151,7 @@ create table public.property_case_links (
   linked_by      uuid references public.profiles (id) on delete set null,
   linked_at      timestamptz not null default now(),
   constraint property_case_links_one_target
-    check (num_nonnulls(problem_id, plan_step_id, signal_id, task_step_id) = 1),
+    check (num_nonnulls(problem_id, plan_step_id, signal_id, task_step_id, issue_fact_id) = 1),
   constraint property_case_links_excluded_by_hand check (not excluded or link_source = 'manual')
 );
 
@@ -167,6 +169,8 @@ create unique index property_case_links_signal on public.property_case_links (ca
   where signal_id is not null;
 create unique index property_case_links_task_step on public.property_case_links (case_id, task_step_id)
   where task_step_id is not null;
+create unique index property_case_links_fact on public.property_case_links (case_id, issue_fact_id)
+  where issue_fact_id is not null;
 create index property_case_links_case_idx on public.property_case_links (case_id);
 create index property_case_links_signal_idx on public.property_case_links (signal_id)
   where signal_id is not null;
@@ -237,8 +241,15 @@ as $$
     -- of these groups: what can be broken, dirty or locked. Else it waits for a second signal (the
     -- load of 28.11: «urgent or плохо» opened 258 cases of 437 keys, most on one review of many labels).
     'strong_review_groups', jsonb_build_array('engineering', 'tech', 'safety', 'cleanliness', 'access'),
-    -- One guest message opens a case at once if urgent and of these groups, or of a critical category.
+    -- One guest conversation opens a case at once if urgent and of these groups. A conversation is one
+    -- signal however many messages it has (the load of 28.11: counted by message, one chat about the
+    -- Wi-Fi made a «repeat»).
     'strong_message_groups', jsonb_build_array('engineering', 'tech', 'safety', 'comfort'),
+    -- Questions more than breakages (the chat study of 28.11: work followed 19 %): never at once.
+    'message_info_themes', jsonb_build_array('wifi', 'tv', 'checkin_access'),
+    -- A chat followed within this many days by a review of the theme is most likely the same guest:
+    -- one signal, not a repeat (the load of 28.11: 35 of 76 repeats were a chat and a review).
+    'same_stay_days', 14,
     -- The window of «Качество объектов» areas that opens a case on one signal.
     'area_window', '3m',
     -- The bookings that count as stays.
@@ -375,6 +386,7 @@ returns table (
   problem_id    uuid,
   signal_id     uuid,
   task_step_id  uuid,
+  issue_fact_id uuid,
   at            timestamptz,
   day           date,
   after_at      timestamptz,
@@ -394,7 +406,7 @@ security definer
 set search_path = ''
 as $$
   -- Tasks of the key: any but cancelled, from p_from on, and the open ones whatever their age.
-  select 'task', pr.id, null::uuid, null::uuid,
+  select 'task', pr.id, null::uuid, null::uuid, null::uuid,
          pr.created_at, (pr.created_at at time zone 'Europe/Prague')::date,
          pr.created_at, null::date,
          true, pr.source = 'staff', true,
@@ -413,47 +425,61 @@ as $$
 
   union all
 
-  -- Guests' labelled reviews and messages of the theme (one unit per signal).
+  -- Guests' labelled reviews of the theme (one unit per review). A return needs the stay's day: exact
+  -- while the review is fresh, else the day of the cleaning before the stay and the gap.
   select distinct on (f.signal_id)
-         case f.layer when 'guest_message' then 'message' else 'review' end,
-         null::uuid, f.signal_id, null::uuid,
+         'review', null::uuid, f.signal_id, null::uuid, null::uuid,
          g.submitted_at, coalesce(f.week, f.month),
-         case when f.layer = 'guest_message' and g.stay_exact then g.submitted_at end,
+         null::timestamptz,
          case when g.stay_exact then g.arrival_date
               else (select tk.scheduled_date + l.gap_days
                     from public.review_cleaning_links l
                     join public.tasks tk on tk.id = l.task_id
                     where l.signal_id = g.id) end,
-         case when f.layer = 'guest_message'
-              then (f.severity = 'high'
-                    and (public.property_case_rules() -> 'strong_message_groups') ? it.theme_group)
-                   or exists (select 1 from public.problem_categories c
-                              where c.host_id = p_host and c.theme = p_theme and c.critical
-                                and c.archived_at is null)
-              else f.severity = 'high'
-                   and (public.property_case_rules() -> 'strong_review_groups') ? it.theme_group
-                   and exists (select 1 from jsonb_each_text(g.category_ratings) s(aspect, score)
-                               where s.aspect = any (public.property_case_area_aspects(
-                                                       public.property_case_area(p_theme)))
-                                 and s.score ~ '^[0-9.]+$'
-                                 and public.review_score_is_bad(g.channel, s.score::numeric))
-         end,
+         f.severity = 'high'
+           and (public.property_case_rules() -> 'strong_review_groups') ? it.theme_group
+           and exists (select 1 from jsonb_each_text(g.category_ratings) s(aspect, score)
+                       where s.aspect = any (public.property_case_area_aspects(public.property_case_area(p_theme)))
+                         and s.score ~ '^[0-9.]+$'
+                         and public.review_score_is_bad(g.channel, s.score::numeric)),
          true, true,
-         null::bigint, null::uuid, f.severity, false, f.layer::text
+         null::bigint, null::uuid, f.severity, false, 'guest_review'
   from public.issue_facts f
   join public.guest_signals g on g.id = f.signal_id
   join public.issue_themes it on it.code = f.theme
   where p_theme is not null
     and f.host_id = p_host and f.property_id = p_family and f.theme = p_theme
-    and f.layer in ('guest_review', 'guest_message')
+    and f.layer = 'guest_review'
     and coalesce(f.week, f.month) >= p_from
     and not g.is_hidden
 
   union all
 
+  -- Guests' labelled chat conversations of the theme: a message's label is all that is kept of it
+  -- (origin 'message', no signal row), made minutes after the message — its time says «after the
+  -- fix». One unit per conversation: its first labelled message, urgent if any of them was.
+  (select distinct on (f.conversation_key)
+         'message', null::uuid, null::uuid, null::uuid, f.id,
+         f.created_at, coalesce(f.week, f.month),
+         f.created_at, null::date,
+         bool_or(f.severity = 'high') over (partition by f.conversation_key)
+           and (public.property_case_rules() -> 'strong_message_groups') ? it.theme_group
+           and not (public.property_case_rules() -> 'message_info_themes') ? f.theme,
+         true, true,
+         null::bigint, null::uuid, f.severity, false, 'guest_message'
+  from public.issue_facts f
+  join public.issue_themes it on it.code = f.theme
+  where p_theme is not null
+    and f.host_id = p_host and f.property_id = p_family and f.theme = p_theme
+    and f.layer = 'guest_message'
+    and coalesce(f.week, f.month) >= p_from
+  order by f.conversation_key, f.created_at, f.id)
+
+  union all
+
   -- Cleaners' comments of the theme.
   select distinct on (f.task_step_id)
-         'comment', null::uuid, null::uuid, f.task_step_id,
+         'comment', null::uuid, null::uuid, f.task_step_id, null::uuid,
          coalesce(s.completed_at, f.created_at), coalesce(f.week, f.month),
          s.completed_at, null::date,
          false, true, true,
@@ -469,7 +495,7 @@ as $$
 
   -- «Плохо» in the area's aspects of a review linked to the cleaning before its stay. It opens only
   -- «чистота», and only for a review no cleanliness label speaks for; elsewhere it can only return.
-  select 'score', null::uuid, l.signal_id, null::uuid,
+  select 'score', null::uuid, l.signal_id, null::uuid, null::uuid,
          g.submitted_at, tk.scheduled_date + l.gap_days,
          null::timestamptz, tk.scheduled_date + l.gap_days,
          false, true,
@@ -859,9 +885,9 @@ as $$
       union all
       select f.severity, false
       from public.property_case_links l
-      join public.issue_facts f on f.signal_id = l.signal_id
+      join public.issue_facts f on f.signal_id = l.signal_id or f.id = l.issue_fact_id
       join public.property_cases cc on cc.id = l.case_id and f.theme = cc.theme
-      where l.case_id = p_case_id and l.signal_id is not null
+      where l.case_id = p_case_id and (l.signal_id is not null or l.issue_fact_id is not null)
     ) u
   ) x
   where c.id = p_case_id
@@ -935,8 +961,15 @@ begin
                    and coalesce(c.theme, c.category_id::text) = coalesce(p_theme, p_category::text))
                or (x.task_step_id is not null and l.task_step_id = x.task_step_id
                    and c.family_id = p_family
-                   and coalesce(c.theme, c.category_id::text) = coalesce(p_theme, p_category::text)))
-    order by x.at, x.unit_kind, coalesce(x.problem_id, x.signal_id, x.task_step_id)
+                   and coalesce(c.theme, c.category_id::text) = coalesce(p_theme, p_category::text))
+               -- A conversation already held by a case of the key is held whole.
+               or (x.issue_fact_id is not null and l.issue_fact_id is not null
+                   and c.family_id = p_family
+                   and coalesce(c.theme, c.category_id::text) = coalesce(p_theme, p_category::text)
+                   and exists (select 1 from public.issue_facts a, public.issue_facts b
+                               where a.id = x.issue_fact_id and b.id = l.issue_fact_id
+                                 and a.conversation_key = b.conversation_key)))
+    order by x.at, x.unit_kind, coalesce(x.problem_id, x.signal_id, x.task_step_id, x.issue_fact_id)
   loop
     v_t := case when p_backfill then least(u.at, now()) else now() end;
 
@@ -976,10 +1009,11 @@ begin
       if u.unit_kind = 'score' and not v_return and not u.opens then
         continue;
       end if;
-      insert into public.property_case_links (case_id, host_id, problem_id, signal_id, task_step_id, unit_kind,
-                                              is_signal, is_work, caused_return, signal_on, link_source, linked_at)
-      values (v_case.id, p_host, u.problem_id, u.signal_id, u.task_step_id, u.unit_kind,
-              u.is_signal, u.unit_kind = 'task', v_return, u.day, 'auto', v_t)
+      insert into public.property_case_links (case_id, host_id, problem_id, signal_id, task_step_id, issue_fact_id,
+                                              unit_kind, is_signal, is_work, caused_return, signal_on, link_source,
+                                              linked_at)
+      values (v_case.id, p_host, u.problem_id, u.signal_id, u.task_step_id, u.issue_fact_id,
+              u.unit_kind, u.is_signal, u.unit_kind = 'task', v_return, u.day, 'auto', v_t)
       on conflict do nothing;
       if v_return then
         update public.property_cases
@@ -990,14 +1024,14 @@ begin
         perform public.property_case_event(v_case.id, 'returned', v_t, null, p_backfill,
           jsonb_strip_nulls(jsonb_build_object('unit', u.unit_kind, 'problem_id', u.problem_id,
                                                'signal_id', u.signal_id, 'task_step_id', u.task_step_id,
-                                               'returns', v_case.returns + 1)));
+                                               'issue_fact_id', u.issue_fact_id, 'returns', v_case.returns + 1)));
       else
         perform public.property_case_event(v_case.id,
           case when u.is_signal then 'signal' else 'work_linked' end::public.property_case_event_kind,
           v_t, null, p_backfill,
           jsonb_strip_nulls(jsonb_build_object('unit', u.unit_kind, 'problem_id', u.problem_id,
                                                'signal_id', u.signal_id, 'task_step_id', u.task_step_id,
-                                               'day', u.day)));
+                                               'issue_fact_id', u.issue_fact_id, 'day', u.day)));
       end if;
       perform public.property_case_refresh(v_case.id, v_t);
       select * into v_case from public.property_cases c where c.id = v_case.id;
@@ -1009,9 +1043,15 @@ begin
       continue;
     end if;
     v_pending := v_pending || jsonb_build_array(to_jsonb(u));
+    -- Signals of the window; a chat a review of the theme followed soon after is that guest's one.
     select count(*) into v_count
     from jsonb_array_elements(v_pending) e
-    where (e ->> 'day')::date >= u.day - v_window;
+    where (e ->> 'day')::date >= u.day - v_window
+      and not (e ->> 'unit_kind' = 'message' and exists (
+            select 1 from jsonb_array_elements(v_pending) r
+            where r ->> 'unit_kind' = 'review'
+              and (r ->> 'day')::date between (e ->> 'day')::date
+                                          and (e ->> 'day')::date + (v_rules ->> 'same_stay_days')::integer));
     v_rule := case
                 when u.unit_kind = 'task' and u.strong then 'task'
                 when u.unit_kind = 'message' and u.strong then 'chat'
@@ -1045,18 +1085,18 @@ begin
       select e.value from jsonb_array_elements(v_pending) e
       where (e.value ->> 'day')::date >= u.day - v_window
     loop
-      insert into public.property_case_links (case_id, host_id, problem_id, signal_id, task_step_id, unit_kind,
-                                              is_signal, is_work, signal_on, link_source, linked_at)
+      insert into public.property_case_links (case_id, host_id, problem_id, signal_id, task_step_id, issue_fact_id,
+                                              unit_kind, is_signal, is_work, signal_on, link_source, linked_at)
       values (v_case.id, p_host, (p ->> 'problem_id')::uuid, (p ->> 'signal_id')::uuid,
-              (p ->> 'task_step_id')::uuid, p ->> 'unit_kind', (p ->> 'is_signal')::boolean,
-              p ->> 'unit_kind' = 'task', (p ->> 'day')::date, 'auto', v_t)
+              (p ->> 'task_step_id')::uuid, (p ->> 'issue_fact_id')::uuid, p ->> 'unit_kind',
+              (p ->> 'is_signal')::boolean, p ->> 'unit_kind' = 'task', (p ->> 'day')::date, 'auto', v_t)
       on conflict do nothing;
       perform public.property_case_event(v_case.id,
         case when (p ->> 'is_signal')::boolean then 'signal' else 'work_linked' end::public.property_case_event_kind,
         case when p_backfill then least((p ->> 'at')::timestamptz, v_t) else v_t end, null, p_backfill,
         jsonb_strip_nulls(jsonb_build_object('unit', p ->> 'unit_kind', 'problem_id', p ->> 'problem_id',
                                              'signal_id', p ->> 'signal_id', 'task_step_id', p ->> 'task_step_id',
-                                             'day', p ->> 'day')));
+                                             'issue_fact_id', p ->> 'issue_fact_id', 'day', p ->> 'day')));
     end loop;
     v_pending := '[]'::jsonb;
     perform public.property_case_refresh(v_case.id, v_t);
@@ -1135,7 +1175,8 @@ begin
       select f.property_id, f.theme, null::uuid
       from public.issue_facts f
       where f.host_id = v_host and coalesce(f.week, f.month) >= v_from and f.theme <> 'other'
-        and (f.signal_id is not null and f.layer in ('guest_review', 'guest_message') or f.task_step_id is not null)
+        and ((f.layer = 'guest_review' and f.signal_id is not null) or f.layer = 'guest_message'
+             or f.task_step_id is not null)
       union
       select l.family_id, 'cleanliness', null::uuid
       from public.review_cleaning_links l
@@ -1568,12 +1609,15 @@ begin
                    'photos', (select count(*) from public.tasks t join public.task_media m on m.task_id = t.id
                               where t.problem_id = pr.id and t.status = 'done' and m.kind = 'photo'
                                 and m.deleted_at is null)) end,
-                 'signal', case when g.id is not null then jsonb_build_object(
-                   'kind', g.kind, 'channel', g.channel, 'rating', g.rating,
-                   'aspects', (select jsonb_object_agg(s.aspect, s.score::numeric)
-                               from jsonb_each_text(g.category_ratings) s(aspect, score)
-                               where s.aspect = any (public.property_case_area_aspects(v_case.area))
-                                 and s.score ~ '^[0-9.]+$')) end,
+                 'signal', case
+                   when g.id is not null then jsonb_build_object(
+                     'kind', g.kind, 'channel', g.channel, 'rating', g.rating,
+                     'aspects', (select jsonb_object_agg(s.aspect, s.score::numeric)
+                                 from jsonb_each_text(g.category_ratings) s(aspect, score)
+                                 where s.aspect = any (public.property_case_area_aspects(v_case.area))
+                                   and s.score ~ '^[0-9.]+$'))
+                   when mf.id is not null then jsonb_build_object(
+                     'kind', 'message', 'channel', mf.channel, 'severity', mf.severity) end,
                  'step', case when st.id is not null then jsonb_build_object(
                    'id', st.id, 'kind', st.kind, 'title', st.title, 'plan_id', st.plan_id,
                    'launched_at', st.launched_at) end) as j
@@ -1581,6 +1625,7 @@ begin
         left join public.problems pr on pr.id = l.problem_id
         left join public.profiles rp on rp.id = pr.reported_by
         left join public.guest_signals g on g.id = l.signal_id
+        left join public.issue_facts mf on mf.id = l.issue_fact_id
         left join public.resolution_plan_steps st on st.id = l.plan_step_id
         left join public.profiles lb on lb.id = l.linked_by
         where l.case_id = v_case.id
