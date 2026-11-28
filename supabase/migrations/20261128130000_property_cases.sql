@@ -708,7 +708,8 @@ $$;
  * Moves a case to the state its work and its watch say at a moment (never back before the moment it
  * has already run to). Returns the state. A decided case (accepted, dismissed) is left as it is.
  */
-create or replace function public.property_case_refresh(p_case_id uuid, p_at timestamptz default now())
+create or replace function public.property_case_refresh(p_case_id uuid, p_at timestamptz default now(),
+                                                         p_backfill boolean default false)
 returns public.property_case_state
 language plpgsql
 security definer
@@ -748,7 +749,7 @@ begin
       update public.property_cases
       set state = 'in_work', first_action_at = coalesce(first_action_at, v_at)
       where id = v_case.id;
-      perform public.property_case_event(v_case.id, 'work_assigned', v_at, null, v_case.backfill);
+      perform public.property_case_event(v_case.id, 'work_assigned', v_at, null, p_backfill);
       v_case.state := 'in_work';
     elsif not v_work.open_any and v_work.done_at is not null then
       v_case.state := 'in_work';  -- fixed below, as from work
@@ -772,10 +773,10 @@ begin
           watch_stays_seen = 0,
           watch_extended = false
       where id = v_case.id;
-      perform public.property_case_event(v_case.id, 'fixed', v_work.done_at, null, v_case.backfill,
+      perform public.property_case_event(v_case.id, 'fixed', v_work.done_at, null, p_backfill,
         jsonb_strip_nulls(jsonb_build_object('problem_id', v_work.done_problem, 'step_id', v_work.done_step,
           'evidence', v_work.evidence, 'photos', v_work.photos, 'closed_how', v_work.closed_how)));
-      perform public.property_case_event(v_case.id, 'watch_started', v_work.done_at, null, v_case.backfill,
+      perform public.property_case_event(v_case.id, 'watch_started', v_work.done_at, null, p_backfill,
         jsonb_build_object('days', v_plan.days, 'stays', v_plan.stays, 'until', v_fix_day + v_plan.days,
                            'doubled', v_work.evidence <> 'confirmed', 'after_return', v_case.returns > 0));
       select * into v_case from public.property_cases c where c.id = p_case_id;
@@ -784,7 +785,7 @@ begin
       update public.property_cases
       set state = case when returns > 0 then 'returned' else 'new' end::public.property_case_state
       where id = v_case.id;
-      perform public.property_case_event(v_case.id, 'work_cancelled', v_at, null, v_case.backfill);
+      perform public.property_case_event(v_case.id, 'work_cancelled', v_at, null, p_backfill);
       v_case.state := case when v_case.returns > 0 then 'returned' else 'new' end;
     end if;
   end if;
@@ -793,14 +794,14 @@ begin
     if v_work.open_any and v_work.open_assigned then
       -- New work on a watched case (a step launched, a task linked by hand): back in work.
       update public.property_cases set state = 'in_work' where id = v_case.id;
-      perform public.property_case_event(v_case.id, 'work_assigned', v_at, null, v_case.backfill);
+      perform public.property_case_event(v_case.id, 'work_assigned', v_at, null, p_backfill);
     else
       v_fix_day := public.property_case_day(v_case.fixed_at);
       select count(*)::integer into v_seen
       from public.property_case_stays(v_case.host_id, v_case.family_id, v_fix_day, v_day);
       if v_seen > v_case.watch_stays_seen then
         update public.property_cases set watch_stays_seen = v_seen where id = v_case.id;
-        perform public.property_case_event(v_case.id, 'stay_passed', v_at, null, v_case.backfill,
+        perform public.property_case_event(v_case.id, 'stay_passed', v_at, null, p_backfill,
           jsonb_build_object('seen', v_seen, 'needed', v_case.watch_stays_needed));
       end if;
       if v_day >= v_case.watch_until and v_seen >= v_case.watch_stays_needed then
@@ -812,7 +813,7 @@ begin
         update public.property_cases
         set state = 'resolved', resolved_at = v_resolved, resolved_note = 'ok'
         where id = v_case.id;
-        perform public.property_case_event(v_case.id, 'resolved', v_resolved, null, v_case.backfill,
+        perform public.property_case_event(v_case.id, 'resolved', v_resolved, null, p_backfill,
           jsonb_build_object('note', 'ok', 'seen', v_seen, 'returns', v_case.returns));
       elsif v_day >= v_fix_day + (v_rules ->> 'max_watch_days')::integer then
         v_resolved := least(v_at, ((v_fix_day + (v_rules ->> 'max_watch_days')::integer)::timestamp
@@ -820,12 +821,12 @@ begin
         update public.property_cases
         set state = 'resolved', resolved_at = v_resolved, resolved_note = 'few_stays'
         where id = v_case.id;
-        perform public.property_case_event(v_case.id, 'resolved', v_resolved, null, v_case.backfill,
+        perform public.property_case_event(v_case.id, 'resolved', v_resolved, null, p_backfill,
           jsonb_build_object('note', 'few_stays', 'seen', v_seen, 'needed', v_case.watch_stays_needed,
                              'returns', v_case.returns));
       elsif v_day >= v_case.watch_until and not v_case.watch_extended then
         update public.property_cases set watch_extended = true where id = v_case.id;
-        perform public.property_case_event(v_case.id, 'watch_extended', v_at, null, v_case.backfill,
+        perform public.property_case_event(v_case.id, 'watch_extended', v_at, null, p_backfill,
           jsonb_build_object('seen', v_seen, 'needed', v_case.watch_stays_needed, 'by', 'stays'));
       end if;
     end if;
@@ -974,7 +975,7 @@ begin
     v_t := case when p_backfill then least(u.at, now()) else now() end;
 
     if v_has_case then
-      perform public.property_case_refresh(v_case.id, v_t);
+      perform public.property_case_refresh(v_case.id, v_t, p_backfill);
       select * into v_case from public.property_cases c where c.id = v_case.id;
       if not v_case.is_current then
         v_has_case := false;
@@ -1033,7 +1034,7 @@ begin
                                                'signal_id', u.signal_id, 'task_step_id', u.task_step_id,
                                                'issue_fact_id', u.issue_fact_id, 'day', u.day)));
       end if;
-      perform public.property_case_refresh(v_case.id, v_t);
+      perform public.property_case_refresh(v_case.id, v_t, p_backfill);
       select * into v_case from public.property_cases c where c.id = v_case.id;
       continue;
     end if;
@@ -1099,7 +1100,7 @@ begin
                                              'issue_fact_id', p ->> 'issue_fact_id', 'day', p ->> 'day')));
     end loop;
     v_pending := '[]'::jsonb;
-    perform public.property_case_refresh(v_case.id, v_t);
+    perform public.property_case_refresh(v_case.id, v_t, p_backfill);
     select * into v_case from public.property_cases c where c.id = v_case.id;
   end loop;
 
@@ -1131,7 +1132,7 @@ begin
   end if;
 
   perform public.property_case_level(v_case.id);
-  perform public.property_case_refresh(v_case.id, now());
+  perform public.property_case_refresh(v_case.id, now(), p_backfill);
   select * into v_case from public.property_cases c where c.id = v_case.id;
   return case when v_case.is_current then v_case.id end;
 end;
@@ -1207,7 +1208,7 @@ begin
     where c.host_id = v_host and c.state not in ('dismissed')
       and (c.is_current or c.state in ('watching'))
   loop
-    perform public.property_case_refresh(k.id, now());
+    perform public.property_case_refresh(k.id, now(), p_backfill);
   end loop;
 
   v_links := public.refresh_review_cleaning_links(v_host);
@@ -1238,11 +1239,12 @@ begin
   if exists (select 1 from public.property_cases c where c.host_id = v_host) then
     raise exception 'Company % holds cases already: roll them back first', v_host;
   end if;
-  update public.hosts set property_cases_since = current_date where id = v_host;
+  -- The start day is the company's day (Prague), like every day of the cases.
+  update public.hosts set property_cases_since = public.property_case_day(now()) where id = v_host;
   v_sweep := public.property_cases_sweep(v_host, true);
   -- Counted after the load, in a statement of its own (one statement would not see its rows).
   return v_sweep || jsonb_build_object(
-    'since', current_date,
+    'since', public.property_case_day(now()),
     'by_state', (select jsonb_object_agg(x.state, x.n) from (
                    select c.state, count(*) as n from public.property_cases c
                    where c.host_id = v_host group by c.state) x));
@@ -1455,10 +1457,13 @@ begin
     return jsonb_build_object('reason', 'overdue', 'level', v_level);
   end if;
   if v_case.state in ('new', 'returned') then
-    -- A case the load found waits from the start day at the earliest: the office learns of it then.
-    v_since := greatest(coalesce(v_case.last_returned_at, v_case.opened_at),
-                        (select h.property_cases_since::timestamp at time zone 'Europe/Prague'
-                         from public.hosts h where h.id = v_case.host_id));
+    v_since := coalesce(v_case.last_returned_at, v_case.opened_at);
+    if v_case.backfill then
+      -- A case the load found waits from the moment it was loaded at the earliest: the office
+      -- learns of it then (the first line of its journal was written by the load).
+      v_since := greatest(v_since, (select min(e.recorded_at) from public.property_case_events e
+                                    where e.case_id = p_case_id));
+    end if;
     if now() - v_since > make_interval(hours => (v_rules -> 'stuck_new_hours' ->> v_level)::integer) then
       return jsonb_build_object('reason', 'no_action', 'level', v_level, 'since', v_since,
                                 'hours', (v_rules -> 'stuck_new_hours' ->> v_level)::integer);
@@ -1845,7 +1850,7 @@ revoke all on function public.property_case_work(uuid, timestamptz, timestamptz)
 revoke all on function public.property_case_stays(uuid, bigint, date, date) from public, anon, authenticated, service_role;
 revoke all on function public.property_case_event(uuid, public.property_case_event_kind, timestamptz, uuid, boolean, jsonb)
   from public, anon, authenticated, service_role;
-revoke all on function public.property_case_refresh(uuid, timestamptz) from public, anon, authenticated, service_role;
+revoke all on function public.property_case_refresh(uuid, timestamptz, boolean) from public, anon, authenticated, service_role;
 revoke all on function public.property_case_same_item(uuid, bigint, uuid) from public, anon, authenticated, service_role;
 revoke all on function public.property_case_level(uuid) from public, anon, authenticated, service_role;
 revoke all on function public.property_case_take(uuid, bigint, text, uuid, boolean, date)

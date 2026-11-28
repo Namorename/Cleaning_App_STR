@@ -7453,7 +7453,7 @@ export type Database = {
         }[]
       }
       property_case_refresh: {
-        Args: { p_at?: string; p_case_id: string }
+        Args: { p_at?: string; p_backfill?: boolean; p_case_id: string }
         Returns: Database["public"]["Enums"]["property_case_state"]
       }
       property_case_row: { Args: { p_case_id: string }; Returns: Json }

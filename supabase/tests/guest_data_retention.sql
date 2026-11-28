@@ -432,8 +432,10 @@ select pg_temp.check('41 run again by the job, it finds nothing more among the f
   + (select count(*)::int from raw.webhook_events where object_id between 900070301 and 900070305),
   4 + 5 + 4);
 
+-- review_cleaning_links_deleted since 20261128120000 (its rows are tested in review_cleaning_links.sql).
 select pg_temp.check('42 a second direct run deletes and clears nothing',
   (select raw.purge_guest_data() - 'departed_before'),
-  '{"guest_names_cleared": 0, "failed_events_deleted": 0, "raw_reservations_deleted": 0}'::jsonb);
+  '{"guest_names_cleared": 0, "failed_events_deleted": 0, "raw_reservations_deleted": 0,
+    "review_cleaning_links_deleted": 0}'::jsonb);
 
 rollback;

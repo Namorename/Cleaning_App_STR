@@ -8,6 +8,11 @@
 -- One statement (a DO block) so `db query --linked` takes it whole.
 do $$
 begin
+  perform set_config('lock_timeout', '3s', true);
+  if to_regclass('public.property_cases') is null then
+    raise exception 'Migration 20261128130000 is not in this database: nothing to roll back';
+  end if;
+
   perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'refresh-property-cases';
 
   drop trigger if exists problems_property_case on public.problems;
@@ -33,7 +38,7 @@ begin
   drop function if exists public.property_case_take(uuid, bigint, text, uuid, boolean, date);
   drop function if exists public.property_case_level(uuid);
   drop function if exists public.property_case_same_item(uuid, bigint, uuid);
-  drop function if exists public.property_case_refresh(uuid, timestamptz);
+  drop function if exists public.property_case_refresh(uuid, timestamptz, boolean);
   drop function if exists public.property_case_event(uuid, public.property_case_event_kind, timestamptz, uuid, boolean, jsonb);
   drop function if exists public.property_case_stays(uuid, bigint, date, date);
   drop function if exists public.property_case_work(uuid, timestamptz, timestamptz);

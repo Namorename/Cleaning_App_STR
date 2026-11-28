@@ -343,16 +343,24 @@ select pg_temp.check('S8: the same room again is a return', (pg_temp.case_of(900
 -- ---------------------------------------------------------------------------------- S11 stuck
 update public.hosts set property_cases_since = pg_temp.d(-100) where id = pg_temp.a();
 select public.property_case_take(pg_temp.a(), 900128015, 'plumbing', null, true);
+-- As if the load had run 100 days ago: a loaded case waits from the moment it was loaded.
+update public.property_case_events e set recorded_at = pg_temp.d(-100)
+where e.case_id = (pg_temp.case_of(900128015, 'plumbing')).id;
 select pg_temp.check('S11: a high case nobody took for 2 days waits too long',
   public.property_case_stuck((pg_temp.case_of(900128015, 'plumbing')).id) ->> 'reason', 'no_action');
 select public.property_case_take(pg_temp.a(), 900128016, 'plumbing', null, true);
 select pg_temp.check('S11: work past its due day waits too long',
   public.property_case_stuck((pg_temp.case_of(900128016, 'plumbing')).id) ->> 'reason', 'overdue');
--- Started today: the smell case, opened 10 days ago by the load, waits from today's midnight (< 24 h).
-update public.hosts set property_cases_since = current_date where id = pg_temp.a();
-select pg_temp.check('S11: a case the load found waits from the start day at the earliest',
+-- Loaded just now: the smell case, opened 10 days ago, waits from the moment of the load (< 24 h),
+-- not from its first signal nor from the midnight of the start day.
+select pg_temp.check('S11: a case the load found waits from the moment of the load at the earliest',
   (select public.property_case_stuck(c.id) is null from public.property_cases c where c.family_id = 900128006), true);
-update public.hosts set property_cases_since = pg_temp.d(-100) where id = pg_temp.a();
+update public.property_case_events e set recorded_at = now() - interval '30 hours'
+where e.case_id in (select c.id from public.property_cases c where c.family_id = 900128006);
+select pg_temp.check('S11: a loaded case 30 hours after its load waits too long',
+  (select public.property_case_stuck(c.id) ->> 'reason' from public.property_cases c
+   where c.family_id = 900128006),
+  'no_action');
 
 -- ---------------------------------------------------------------------------------- S5 live, 90 days
 select public.property_case_take(pg_temp.a(), 900128005, 'kettle', null, true);
@@ -459,7 +467,15 @@ select pg_temp.check('S9: a task of another place cannot be linked',
 select pg_temp.office();
 
 -- ---------------------------------------------------------------------------------- idempotency
+create temp table before_night as
+select coalesce(max(e.id), 0) as last_id from public.property_case_events e;
 select public.property_cases_sweep(pg_temp.a(), false);
+select pg_temp.check('the night writes lines of loaded cases too, and none of them is marked as loaded',
+  (select row(count(*) > 0, coalesce(bool_or(e.backfill), false))::text
+   from public.property_case_events e
+   join public.property_cases c on c.id = e.case_id and c.backfill
+   where e.id > (select last_id from before_night)),
+  '(t,f)');
 create temp table counts1 as
 select (select count(*) from public.property_cases c where c.host_id = pg_temp.a()) as cases,
        (select count(*) from public.property_case_links l where l.host_id = pg_temp.a()) as links,
@@ -475,8 +491,11 @@ select pg_temp.check('the night run twice changes nothing the second time',
 select pg_temp.check('the start refuses a company that has started',
   pg_temp.refusal($q$select public.property_cases_start('ca000000-0000-4000-8000-00000000000a')$q$), 'P0001');
 select pg_temp.check('the start of a company with nothing: its day set, nothing made',
-  (select (r ->> 'backfill')::boolean and (r ->> 'since')::date = current_date
+  (select (r ->> 'backfill')::boolean and (r ->> 'since')::date = (now() at time zone 'Europe/Prague')::date
    from public.property_cases_start('ca000000-0000-4000-8000-00000000000b') r), true);
+select pg_temp.check('the start day is the company''s day (Prague), not the UTC one',
+  (select h.property_cases_since from public.hosts h where h.id = 'ca000000-0000-4000-8000-00000000000b'),
+  (now() at time zone 'Europe/Prague')::date);
 select pg_temp.check('the night job runs after the quality refresh, outside 03:00–04:40 UTC',
   (select j.schedule from cron.job j where j.jobname = 'refresh-property-cases'), '55 6 * * *');
 
