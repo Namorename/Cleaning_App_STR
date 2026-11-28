@@ -677,6 +677,11 @@
       "reason": "privacy cut: a settled review keeps only the month of its stay and loses the booking link (89-day rule); called inside the review functions, execute revoked from every role",
       "defined_in": "20261102100000_guest_signal_texts_boundary.sql"
     },
+    "decide_property_case": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
     "decide_signal_finding": {
       "status": "internal",
       "reason": "decision rules of the classify job (no task, dropped, duplicate, already fixed, auto); called inside apply_signal_findings, execute revoked from every role",
@@ -873,6 +878,11 @@
       "reason": "Guest chats (docs/guest-chats.md), behind a switch: whether chats are shown on «Качество объектов»; a helper of the panel's reads.",
       "defined_in": "20261110120000_guest_chats.sql"
     },
+    "guest_signals_link_cleaning": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128120000_review_cleaning_links.sql"
+    },
     "guest_signals_touch": {
       "status": "internal",
       "reason": "trigger function: stamps updated_at of a review, only its month once the stay is cut",
@@ -1047,6 +1057,16 @@
       "status": "internal",
       "reason": "the manager launches a plan in the panel; the public resource comes with stage 6 of the plan",
       "defined_in": "20261110220000_resolution_plans.sql"
+    },
+    "link_property_case_problem": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "link_review_cleaning": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128120000_review_cleaning_links.sql"
     },
     "list_api_key_events": {
       "status": "internal",
@@ -1323,6 +1343,141 @@
       "reason": "trigger function: a task taken below high is no longer critical (the level above high)",
       "defined_in": "20261115090000_problem_critical.sql"
     },
+    "property_case_area": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_area_aspects": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_day": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_detail": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_event": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_guard": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_level": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_on_problem": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_on_step": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_problem_key": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_refresh": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_row": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_rules": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_same_item": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_stays": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_stuck": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_take": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_units": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_watch_plan": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_work": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_cases_of_place": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_cases_problem_trigger": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_cases_problems_trigger": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_cases_start": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_cases_steps_trigger": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_cases_sweep": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_cases_tasks_trigger": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
     "property_checklist_snapshot": {
       "status": "planned",
       "scope": "checklists:read",
@@ -1574,6 +1729,11 @@
       "reason": "the nightly job of property quality",
       "defined_in": "20261106120000_property_quality.sql"
     },
+    "refresh_review_cleaning_links": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128120000_review_cleaning_links.sql"
+    },
     "register_push_token": {
       "status": "internal",
       "reason": "forbidden: push tokens (the signed-in phone registers its Expo token)",
@@ -1733,6 +1893,11 @@
       "status": "internal",
       "reason": "PMS sync (sync-guest-signals): which parts of the reviews read are still missing, flags only, service_role only",
       "defined_in": "20261030110000_reviews_to_tasks.sql"
+    },
+    "review_score_is_bad": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128120000_review_cleaning_links.sql"
     },
     "review_supply_request": {
       "status": "planned",
@@ -2521,6 +2686,21 @@
         "getProperty"
       ]
     },
+    "property_case_events": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_links": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_cases": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128130000_property_cases.sql"
+    },
     "property_cleaners": {
       "status": "planned",
       "scope": "staff:write",
@@ -2586,6 +2766,11 @@
       "status": "internal",
       "reason": "plans of resolution; the panel reads through functions; the public resource comes with stage 6 of the plan",
       "defined_in": "20261110220000_resolution_plans.sql"
+    },
+    "review_cleaning_links": {
+      "status": "internal",
+      "reason": "этап 1, внутренний",
+      "defined_in": "20261128120000_review_cleaning_links.sql"
     },
     "signal_feedback": {
       "status": "internal",

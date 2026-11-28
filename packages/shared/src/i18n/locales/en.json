@@ -1380,6 +1380,176 @@
         "value": "Value for money",
         "safety": "Safety",
         "other": "Other"
+      },
+      "cases": {
+        "title": "Cases",
+        "hint": "A case gathers what guests and staff said about one theme of a property and follows it until the fix is confirmed.",
+        "filter": {
+          "label": "Show",
+          "open": "Open",
+          "stuck": "Stuck",
+          "all": "All"
+        },
+        "empty": {
+          "open": "No open cases",
+          "stuck": "No stuck cases",
+          "all": "No cases yet",
+          "off": "Cases have not started yet"
+        },
+        "loadError": "The cases could not be loaded",
+        "state": {
+          "new": "New",
+          "in_work": "In progress",
+          "watching": "Being checked",
+          "resolved": "Resolved",
+          "returned": "Came back",
+          "accepted": "Accepted without a fix",
+          "dismissed": "Dismissed",
+          "history": "Before the start",
+          "single": "Single signal"
+        },
+        "area": {
+          "cleanliness": "Cleanliness",
+          "tech": "Equipment",
+          "checkin": "Check-in and contact",
+          "comfort": "Comfort"
+        },
+        "steps": {
+          "new": "New",
+          "in_work": "In progress",
+          "fixed": "Fixed",
+          "watching": "Being checked",
+          "resolved": "Resolved",
+          "returned": "Came back"
+        },
+        "labels": {
+          "returns": "Came back: {{count}}",
+          "critical": "Critical category",
+          "signals": "Signals: {{count}}",
+          "firstSignal": "First signal {{date}}",
+          "linked": "Linked",
+          "journal": "Case timeline",
+          "actions": "Actions",
+          "note": "Office comment",
+          "noteHint": "Seen by the office only; not in the case timeline.",
+          "noteSave": "Save comment",
+          "open": "Open case",
+          "backfill": "from before the start",
+          "stuck": "Stuck",
+          "place": "Property"
+        },
+        "next": {
+          "new": "Waiting for someone · signals: {{signals}}",
+          "returned": "Came back · waiting for someone",
+          "in_work": "In progress since {{date}}",
+          "watching": "Resolves on {{until}} if no new signal comes and more stays pass: {{left}} ({{seen}} of {{needed}} so far)",
+          "watchingDue": "The check period is over but stays are few: {{seen}} of {{needed}}. Waiting until {{latest}}",
+          "resolved": "Resolved {{date}}",
+          "resolvedFirst": "first time",
+          "resolvedAfter": "after coming back: {{count}}",
+          "resolvedFew": "checked on few stays",
+          "resolvedManual": "marked by hand",
+          "accepted": "Accepted without a fix · {{reason}} · {{who}}, {{date}} · review on {{review}}",
+          "acceptedDue": "Time to review: {{review}} has passed",
+          "dismissed": "Dismissed · {{reason}} · {{who}}, {{date}}"
+        },
+        "stuck": {
+          "overdue": "a task is past its due date",
+          "no_action": "nobody took it for over {{hours}} h",
+          "no_movement": "no movement for over {{hours}} h",
+          "long_watch": "the check is taking long",
+          "returns": "came back {{count}} times"
+        },
+        "rule": {
+          "task": "a staff task",
+          "chat": "a guest message about a breakage",
+          "review": "a review with a low score",
+          "repeat": "a second signal within 90 days",
+          "area": "the theme is more frequent here than elsewhere",
+          "clean_scores": "two «poor» cleanliness scores within 30 days"
+        },
+        "unit": {
+          "task": "task",
+          "review": "guest review",
+          "message": "guest message",
+          "comment": "cleaner comment",
+          "score": "«poor» guest score",
+          "step": "plan step"
+        },
+        "evidence": {
+          "confirmed": "with photos of the work",
+          "no_photo": "no photos — not confirmed",
+          "office_only": "closed by the office with nobody named — not confirmed"
+        },
+        "reasons": {
+          "outside_control": "outside our control",
+          "planned_later": "planned for later",
+          "property_feature": "a feature of the property",
+          "settled_with_guest": "settled with the guest",
+          "false_signal": "false signal",
+          "not_this_property": "not about this property",
+          "duplicate": "duplicate",
+          "not_quality": "not about quality",
+          "automation_wrong": "the rule was wrong"
+        },
+        "events": {
+          "opened": "Opened: {{rule}}",
+          "signal": "Signal: {{unit}}",
+          "returned": "Came back: {{unit}} after the fix · time {{returns}}",
+          "work_linked": "Linked: {{what}}",
+          "work_linked_hand": "Linked by hand: {{what}}",
+          "work_unlinked": "Unlinked: {{what}}",
+          "work_unlinked_hand": "Unlinked by hand: {{what}}",
+          "work_assigned": "Taken into work",
+          "work_cancelled": "Work cancelled — waiting for someone again",
+          "fixed": "Fixed · {{evidence}}",
+          "photos": "photos: {{count}}",
+          "watch_started": "Check: {{days}} days and stays: {{stays}}, until {{until}}",
+          "watch_doubled": "period doubled",
+          "watch_after_return": "after coming back",
+          "stay_passed": "A stay passed with no signal · {{seen}} of {{needed}}",
+          "watch_extended_stays": "The period is over but stays are few ({{seen}} of {{needed}}) — waiting up to 60 days",
+          "watch_extended_hand": "Check extended by {{days}} days, until {{until}}",
+          "resolved_ok": "Resolved",
+          "resolved_few_stays": "Resolved · few stays to check on",
+          "resolved_manual": "Marked resolved by hand",
+          "accepted": "Accepted without a fix · {{reason}}",
+          "dismissed": "Dismissed · {{reason}}",
+          "reopened": "Brought back into work",
+          "state_set": "State changed by hand: {{reason}}",
+          "loaded": "from history"
+        },
+        "link": {
+          "title": "Link a task",
+          "select": "A task of this property",
+          "none": "Nothing to link",
+          "link": "Link",
+          "unlink": "Unlink",
+          "manual": "by hand",
+          "review": "Review · {{channel}}",
+          "message": "Guest message · {{channel}}",
+          "comment": "Cleaner comment",
+          "score": "Guest score",
+          "step": "Plan step",
+          "aspects": "scores: {{list}}",
+          "doneBy": "done by {{name}}",
+          "excluded": "unlinked by hand",
+          "returnMark": "brought the case back"
+        },
+        "actions": {
+          "accept": "Accept without a fix",
+          "dismiss": "Dismiss",
+          "reopen": "Bring back into work",
+          "extend": "Extend the check",
+          "resolve": "Mark resolved",
+          "reason": "Reason",
+          "reviewOn": "Review on",
+          "days": "By how many days",
+          "confirm": "Confirm",
+          "cancel": "Cancel",
+          "failed": "That did not work"
+        },
+        "notFound": "Case not found"
       }
     },
     "supplies": {
@@ -3566,7 +3736,20 @@
     "problemNotArchived": "The task is not archived — only an archived task can be deleted permanently",
     "problemDueInvalid": "The due date is from yesterday to a year ahead",
     "problemDueOfficeOnly": "Only the office sets the due date",
-    "boardTabOrderInvalid": "That order is not a list of boards. Reload the page."
+    "boardTabOrderInvalid": "That order is not a list of boards. Reload the page.",
+    "caseNotFound": "Case not found",
+    "caseDecided": "The case has been decided already",
+    "caseReasonNeeded": "Choose a reason",
+    "caseReviewDay": "The review day must be in the future",
+    "caseOpen": "The case is open already",
+    "caseKeyTaken": "This property already has an open case of the theme",
+    "caseNotWatched": "Only a check can be extended",
+    "caseExtendDays": "A check can be extended by 1 to 60 days",
+    "caseNotOpen": "This case cannot be marked resolved",
+    "caseNoteLong": "A comment holds up to 2000 characters",
+    "caseAction": "Unknown action",
+    "caseTaskNotFound": "Task not found",
+    "caseTaskOtherPlace": "The task is of another property"
   },
   "push": {
     "cleaning_new": {

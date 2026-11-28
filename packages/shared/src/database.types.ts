@@ -883,6 +883,7 @@ export type Database = {
           name: string
           parallel_start_allowed: boolean
           problem_report_mode: string
+          property_cases_since: string | null
           quality_areas_on: string | null
           quality_city_groups: boolean
           quality_comments_on: boolean
@@ -900,6 +901,7 @@ export type Database = {
           name: string
           parallel_start_allowed?: boolean
           problem_report_mode?: string
+          property_cases_since?: string | null
           quality_areas_on?: string | null
           quality_city_groups?: boolean
           quality_comments_on?: boolean
@@ -917,6 +919,7 @@ export type Database = {
           name?: string
           parallel_start_allowed?: boolean
           problem_report_mode?: string
+          property_cases_since?: string | null
           quality_areas_on?: string | null
           quality_city_groups?: boolean
           quality_comments_on?: boolean
@@ -2416,6 +2419,357 @@ export type Database = {
           },
         ]
       }
+      property_case_events: {
+        Row: {
+          actor_id: string | null
+          at: string
+          backfill: boolean
+          case_id: string
+          host_id: string
+          id: number
+          kind: Database["public"]["Enums"]["property_case_event_kind"]
+          params: Json
+          recorded_at: string
+        }
+        Insert: {
+          actor_id?: string | null
+          at: string
+          backfill?: boolean
+          case_id: string
+          host_id: string
+          id?: never
+          kind: Database["public"]["Enums"]["property_case_event_kind"]
+          params?: Json
+          recorded_at?: string
+        }
+        Update: {
+          actor_id?: string | null
+          at?: string
+          backfill?: boolean
+          case_id?: string
+          host_id?: string
+          id?: never
+          kind?: Database["public"]["Enums"]["property_case_event_kind"]
+          params?: Json
+          recorded_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_case_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_case_events_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "property_cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_case_events_host_id_fkey"
+            columns: ["host_id"]
+            isOneToOne: false
+            referencedRelation: "hosts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      property_case_links: {
+        Row: {
+          case_id: string
+          caused_return: boolean
+          excluded: boolean
+          host_id: string
+          id: number
+          is_signal: boolean
+          is_work: boolean
+          issue_fact_id: string | null
+          link_source: string
+          linked_at: string
+          linked_by: string | null
+          plan_step_id: string | null
+          problem_id: string | null
+          signal_id: string | null
+          signal_on: string | null
+          task_step_id: string | null
+          unit_kind: string
+        }
+        Insert: {
+          case_id: string
+          caused_return?: boolean
+          excluded?: boolean
+          host_id: string
+          id?: never
+          is_signal: boolean
+          is_work: boolean
+          issue_fact_id?: string | null
+          link_source: string
+          linked_at?: string
+          linked_by?: string | null
+          plan_step_id?: string | null
+          problem_id?: string | null
+          signal_id?: string | null
+          signal_on?: string | null
+          task_step_id?: string | null
+          unit_kind: string
+        }
+        Update: {
+          case_id?: string
+          caused_return?: boolean
+          excluded?: boolean
+          host_id?: string
+          id?: never
+          is_signal?: boolean
+          is_work?: boolean
+          issue_fact_id?: string | null
+          link_source?: string
+          linked_at?: string
+          linked_by?: string | null
+          plan_step_id?: string | null
+          problem_id?: string | null
+          signal_id?: string | null
+          signal_on?: string | null
+          task_step_id?: string | null
+          unit_kind?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_case_links_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "property_cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_case_links_host_id_fkey"
+            columns: ["host_id"]
+            isOneToOne: false
+            referencedRelation: "hosts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_case_links_issue_fact_id_fkey"
+            columns: ["issue_fact_id"]
+            isOneToOne: false
+            referencedRelation: "issue_facts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_case_links_linked_by_fkey"
+            columns: ["linked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_case_links_plan_step_id_fkey"
+            columns: ["plan_step_id"]
+            isOneToOne: false
+            referencedRelation: "resolution_plan_steps"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_case_links_problem_id_fkey"
+            columns: ["problem_id"]
+            isOneToOne: false
+            referencedRelation: "problems"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_case_links_signal_id_fkey"
+            columns: ["signal_id"]
+            isOneToOne: false
+            referencedRelation: "guest_signals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_case_links_task_step_id_fkey"
+            columns: ["task_step_id"]
+            isOneToOne: false
+            referencedRelation: "task_steps"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      property_cases: {
+        Row: {
+          area: Database["public"]["Enums"]["property_case_area"]
+          backfill: boolean
+          category_id: string | null
+          created_at: string
+          critical: boolean
+          decided_at: string | null
+          decided_by: string | null
+          decision: string | null
+          decision_reason:
+            | Database["public"]["Enums"]["property_case_reason"]
+            | null
+          evaluated_at: string
+          family_id: number
+          first_action_at: string | null
+          first_signal_on: string
+          fix_evidence: string | null
+          fixed_at: string | null
+          host_id: string
+          id: string
+          is_current: boolean
+          last_returned_at: string | null
+          office_note: string | null
+          opened_at: string
+          opened_by_rule: string
+          owner_id: string | null
+          resolved_at: string | null
+          resolved_note: string | null
+          returns: number
+          review_on: string | null
+          seasonal: boolean
+          severity: Database["public"]["Enums"]["problem_priority"]
+          state: Database["public"]["Enums"]["property_case_state"]
+          theme: string | null
+          updated_at: string
+          watch_days: number | null
+          watch_extended: boolean
+          watch_stays_needed: number | null
+          watch_stays_seen: number
+          watch_until: string | null
+        }
+        Insert: {
+          area: Database["public"]["Enums"]["property_case_area"]
+          backfill?: boolean
+          category_id?: string | null
+          created_at?: string
+          critical?: boolean
+          decided_at?: string | null
+          decided_by?: string | null
+          decision?: string | null
+          decision_reason?:
+            | Database["public"]["Enums"]["property_case_reason"]
+            | null
+          evaluated_at: string
+          family_id: number
+          first_action_at?: string | null
+          first_signal_on: string
+          fix_evidence?: string | null
+          fixed_at?: string | null
+          host_id: string
+          id?: string
+          is_current?: boolean
+          last_returned_at?: string | null
+          office_note?: string | null
+          opened_at: string
+          opened_by_rule: string
+          owner_id?: string | null
+          resolved_at?: string | null
+          resolved_note?: string | null
+          returns?: number
+          review_on?: string | null
+          seasonal?: boolean
+          severity?: Database["public"]["Enums"]["problem_priority"]
+          state?: Database["public"]["Enums"]["property_case_state"]
+          theme?: string | null
+          updated_at?: string
+          watch_days?: number | null
+          watch_extended?: boolean
+          watch_stays_needed?: number | null
+          watch_stays_seen?: number
+          watch_until?: string | null
+        }
+        Update: {
+          area?: Database["public"]["Enums"]["property_case_area"]
+          backfill?: boolean
+          category_id?: string | null
+          created_at?: string
+          critical?: boolean
+          decided_at?: string | null
+          decided_by?: string | null
+          decision?: string | null
+          decision_reason?:
+            | Database["public"]["Enums"]["property_case_reason"]
+            | null
+          evaluated_at?: string
+          family_id?: number
+          first_action_at?: string | null
+          first_signal_on?: string
+          fix_evidence?: string | null
+          fixed_at?: string | null
+          host_id?: string
+          id?: string
+          is_current?: boolean
+          last_returned_at?: string | null
+          office_note?: string | null
+          opened_at?: string
+          opened_by_rule?: string
+          owner_id?: string | null
+          resolved_at?: string | null
+          resolved_note?: string | null
+          returns?: number
+          review_on?: string | null
+          seasonal?: boolean
+          severity?: Database["public"]["Enums"]["problem_priority"]
+          state?: Database["public"]["Enums"]["property_case_state"]
+          theme?: string | null
+          updated_at?: string
+          watch_days?: number | null
+          watch_extended?: boolean
+          watch_stays_needed?: number | null
+          watch_stays_seen?: number
+          watch_until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "property_cases_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "problem_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_cases_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_cases_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_cases_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "report_properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_cases_host_id_fkey"
+            columns: ["host_id"]
+            isOneToOne: false
+            referencedRelation: "hosts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_cases_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "property_cases_theme_fkey"
+            columns: ["theme"]
+            isOneToOne: false
+            referencedRelation: "issue_themes"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       property_cleaners: {
         Row: {
           cleaner_id: string
@@ -3020,6 +3374,94 @@ export type Database = {
             columns: ["property_id"]
             isOneToOne: false
             referencedRelation: "report_properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      review_cleaning_links: {
+        Row: {
+          area: string
+          candidates: number
+          channel: Database["public"]["Enums"]["signal_channel"]
+          family_id: number | null
+          gap_days: number | null
+          host_id: string
+          keep_until: string
+          link_kind: Database["public"]["Enums"]["review_cleaning_link_kind"]
+          linked_at: string
+          ratings: Json
+          signal_id: string
+          task_id: string | null
+        }
+        Insert: {
+          area?: string
+          candidates?: number
+          channel: Database["public"]["Enums"]["signal_channel"]
+          family_id?: number | null
+          gap_days?: number | null
+          host_id: string
+          keep_until: string
+          link_kind: Database["public"]["Enums"]["review_cleaning_link_kind"]
+          linked_at?: string
+          ratings?: Json
+          signal_id: string
+          task_id?: string | null
+        }
+        Update: {
+          area?: string
+          candidates?: number
+          channel?: Database["public"]["Enums"]["signal_channel"]
+          family_id?: number | null
+          gap_days?: number | null
+          host_id?: string
+          keep_until?: string
+          link_kind?: Database["public"]["Enums"]["review_cleaning_link_kind"]
+          linked_at?: string
+          ratings?: Json
+          signal_id?: string
+          task_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "review_cleaning_links_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "review_cleaning_links_family_id_fkey"
+            columns: ["family_id"]
+            isOneToOne: false
+            referencedRelation: "report_properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "review_cleaning_links_host_id_fkey"
+            columns: ["host_id"]
+            isOneToOne: false
+            referencedRelation: "hosts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "review_cleaning_links_signal_id_fkey"
+            columns: ["signal_id"]
+            isOneToOne: true
+            referencedRelation: "guest_signals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "review_cleaning_links_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "expired_tasks_review"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "review_cleaning_links_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
             referencedColumns: ["id"]
           },
         ]
@@ -5872,6 +6314,17 @@ export type Database = {
         Args: { p_signal_ids: string[] }
         Returns: number
       }
+      decide_property_case: {
+        Args: {
+          p_action: string
+          p_case_id: string
+          p_days?: number
+          p_note?: string
+          p_reason?: Database["public"]["Enums"]["property_case_reason"]
+          p_review_on?: string
+        }
+        Returns: Json
+      }
       decide_signal_finding: {
         Args: { p_finding_id: string }
         Returns: Database["public"]["Enums"]["signal_finding_status"]
@@ -6287,6 +6740,14 @@ export type Database = {
       launch_resolution_plan: {
         Args: { p_id: string; p_rev: number }
         Returns: Json
+      }
+      link_property_case_problem: {
+        Args: { p_case_id: string; p_link: boolean; p_problem_id: string }
+        Returns: Json
+      }
+      link_review_cleaning: {
+        Args: { p_reservation_id?: number; p_signal_id: string }
+        Returns: Database["public"]["Enums"]["review_cleaning_link_kind"]
       }
       list_api_key_events: { Args: { p_key_id: string }; Returns: Json }
       list_api_keys: { Args: never; Returns: Json }
@@ -6956,6 +7417,133 @@ export type Database = {
       }
       problem_theme: { Args: { p_problem_id: string }; Returns: Json }
       problem_title_max_length: { Args: never; Returns: number }
+      property_case_area: {
+        Args: { p_theme: string }
+        Returns: Database["public"]["Enums"]["property_case_area"]
+      }
+      property_case_area_aspects: {
+        Args: { p_area: Database["public"]["Enums"]["property_case_area"] }
+        Returns: string[]
+      }
+      property_case_day: { Args: { p_at: string }; Returns: string }
+      property_case_detail: { Args: { p_case_id: string }; Returns: Json }
+      property_case_event: {
+        Args: {
+          p_actor: string
+          p_at: string
+          p_backfill: boolean
+          p_case_id: string
+          p_kind: Database["public"]["Enums"]["property_case_event_kind"]
+          p_params?: Json
+        }
+        Returns: undefined
+      }
+      property_case_guard: { Args: never; Returns: string }
+      property_case_level: { Args: { p_case_id: string }; Returns: undefined }
+      property_case_on_problem: {
+        Args: { p_problem_id: string }
+        Returns: undefined
+      }
+      property_case_on_step: { Args: { p_step_id: string }; Returns: undefined }
+      property_case_problem_key: {
+        Args: { p_problem_id: string }
+        Returns: {
+          category_id: string
+          theme: string
+        }[]
+      }
+      property_case_refresh: {
+        Args: { p_at?: string; p_case_id: string }
+        Returns: Database["public"]["Enums"]["property_case_state"]
+      }
+      property_case_row: { Args: { p_case_id: string }; Returns: Json }
+      property_case_rules: { Args: never; Returns: Json }
+      property_case_same_item: {
+        Args: { p_case_id: string; p_category: string; p_room: number }
+        Returns: boolean
+      }
+      property_case_stays: {
+        Args: { p_family: number; p_from: string; p_host: string; p_to: string }
+        Returns: {
+          departure: string
+        }[]
+      }
+      property_case_stuck: { Args: { p_case_id: string }; Returns: Json }
+      property_case_take: {
+        Args: {
+          p_backfill?: boolean
+          p_category: string
+          p_family: number
+          p_from?: string
+          p_host: string
+          p_theme: string
+        }
+        Returns: string
+      }
+      property_case_units: {
+        Args: {
+          p_category: string
+          p_family: number
+          p_from: string
+          p_host: string
+          p_theme: string
+        }
+        Returns: {
+          after_at: string
+          after_day: string
+          at: string
+          category_id: string
+          critical: boolean
+          day: string
+          is_signal: boolean
+          issue_fact_id: string
+          opens: boolean
+          problem_id: string
+          room_id: number
+          severity: Database["public"]["Enums"]["problem_priority"]
+          signal_id: string
+          source: string
+          strong: boolean
+          task_step_id: string
+          unit_kind: string
+        }[]
+      }
+      property_case_watch_plan: {
+        Args: {
+          p_area: Database["public"]["Enums"]["property_case_area"]
+          p_critical: boolean
+          p_returned: boolean
+          p_seasonal: boolean
+          p_unconfirmed: boolean
+        }
+        Returns: {
+          days: number
+          stays: number
+        }[]
+      }
+      property_case_work: {
+        Args: { p_at: string; p_case_id: string; p_since: string }
+        Returns: {
+          closed_how: string
+          done_at: string
+          done_problem: string
+          done_step: string
+          evidence: string
+          last_movement: string
+          open_any: boolean
+          open_assigned: boolean
+          photos: number
+        }[]
+      }
+      property_cases_of_place: {
+        Args: { p_property_id: number }
+        Returns: Json
+      }
+      property_cases_start: { Args: { p_host?: string }; Returns: Json }
+      property_cases_sweep: {
+        Args: { p_backfill?: boolean; p_host?: string }
+        Returns: Json
+      }
       property_checklist_snapshot: {
         Args: { p_property_id: number }
         Returns: Json
@@ -7156,6 +7744,10 @@ export type Database = {
       refresh_category_themes: { Args: { p_host: string }; Returns: number }
       refresh_property_quality: { Args: { p_host_id?: string }; Returns: Json }
       refresh_quality_areas: { Args: { p_host: string }; Returns: number }
+      refresh_review_cleaning_links: {
+        Args: { p_host: string }
+        Returns: number
+      }
       register_push_token: {
         Args: {
           p_app_version?: string
@@ -7614,6 +8206,13 @@ export type Database = {
           stay_exact: boolean
           text_allowed: boolean
         }[]
+      }
+      review_score_is_bad: {
+        Args: {
+          p_channel: Database["public"]["Enums"]["signal_channel"]
+          p_score: number
+        }
+        Returns: boolean
       }
       review_supply_request: {
         Args: {
@@ -8816,6 +9415,7 @@ export type Database = {
           name: string
           parallel_start_allowed: boolean
           problem_report_mode: string
+          property_cases_since: string | null
           quality_areas_on: string | null
           quality_city_groups: boolean
           quality_comments_on: boolean
@@ -9033,6 +9633,42 @@ export type Database = {
         | "in_progress"
         | "resolved"
         | "cancelled"
+      property_case_area: "cleanliness" | "tech" | "checkin" | "comfort"
+      property_case_event_kind:
+        | "opened"
+        | "signal"
+        | "returned"
+        | "work_linked"
+        | "work_unlinked"
+        | "work_assigned"
+        | "work_cancelled"
+        | "fixed"
+        | "watch_started"
+        | "stay_passed"
+        | "watch_extended"
+        | "resolved"
+        | "accepted"
+        | "dismissed"
+        | "reopened"
+        | "state_set"
+      property_case_reason:
+        | "outside_control"
+        | "planned_later"
+        | "property_feature"
+        | "settled_with_guest"
+        | "false_signal"
+        | "not_this_property"
+        | "duplicate"
+        | "not_quality"
+        | "automation_wrong"
+      property_case_state:
+        | "new"
+        | "in_work"
+        | "watching"
+        | "resolved"
+        | "returned"
+        | "accepted"
+        | "dismissed"
       property_status: "active" | "maintenance" | "archived"
       push_kind:
         | "cleaning_new"
@@ -9050,6 +9686,11 @@ export type Database = {
         | "problem_new"
         | "chat_message"
         | "daily_digest"
+      review_cleaning_link_kind:
+        | "found"
+        | "not_found"
+        | "ambiguous"
+        | "not_closed"
       signal_channel:
         | "airbnb"
         | "booking"
@@ -9326,6 +9967,45 @@ export const Constants = {
         "resolved",
         "cancelled",
       ],
+      property_case_area: ["cleanliness", "tech", "checkin", "comfort"],
+      property_case_event_kind: [
+        "opened",
+        "signal",
+        "returned",
+        "work_linked",
+        "work_unlinked",
+        "work_assigned",
+        "work_cancelled",
+        "fixed",
+        "watch_started",
+        "stay_passed",
+        "watch_extended",
+        "resolved",
+        "accepted",
+        "dismissed",
+        "reopened",
+        "state_set",
+      ],
+      property_case_reason: [
+        "outside_control",
+        "planned_later",
+        "property_feature",
+        "settled_with_guest",
+        "false_signal",
+        "not_this_property",
+        "duplicate",
+        "not_quality",
+        "automation_wrong",
+      ],
+      property_case_state: [
+        "new",
+        "in_work",
+        "watching",
+        "resolved",
+        "returned",
+        "accepted",
+        "dismissed",
+      ],
       property_status: ["active", "maintenance", "archived"],
       push_kind: [
         "cleaning_new",
@@ -9343,6 +10023,12 @@ export const Constants = {
         "problem_new",
         "chat_message",
         "daily_digest",
+      ],
+      review_cleaning_link_kind: [
+        "found",
+        "not_found",
+        "ambiguous",
+        "not_closed",
       ],
       signal_channel: [
         "airbnb",

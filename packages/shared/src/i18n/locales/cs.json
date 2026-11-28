@@ -1402,6 +1402,176 @@
         "value": "Poměr ceny a kvality",
         "safety": "Bezpečnost",
         "other": "Ostatní"
+      },
+      "cases": {
+        "title": "Případy",
+        "hint": "Případ sbírá, co hosté a zaměstnanci řekli k jednomu tématu objektu, a hlídá, aby oprava byla potvrzena.",
+        "filter": {
+          "label": "Zobrazit",
+          "open": "Otevřené",
+          "stuck": "Zaseklé",
+          "all": "Vše"
+        },
+        "empty": {
+          "open": "Žádné otevřené případy",
+          "stuck": "Žádné zaseklé případy",
+          "all": "Zatím žádné případy",
+          "off": "Případy ještě nezačaly"
+        },
+        "loadError": "Případy se nepodařilo načíst",
+        "state": {
+          "new": "Nový",
+          "in_work": "V řešení",
+          "watching": "Ověřuje se",
+          "resolved": "Vyřešen",
+          "returned": "Vrátil se",
+          "accepted": "Přijat bez opravy",
+          "dismissed": "Zamítnut",
+          "history": "Před spuštěním",
+          "single": "Jediný signál"
+        },
+        "area": {
+          "cleanliness": "Čistota",
+          "tech": "Technika",
+          "checkin": "Příjezd a komunikace",
+          "comfort": "Pohodlí"
+        },
+        "steps": {
+          "new": "Nový",
+          "in_work": "V řešení",
+          "fixed": "Opraveno",
+          "watching": "Ověřuje se",
+          "resolved": "Vyřešen",
+          "returned": "Vrátil se"
+        },
+        "labels": {
+          "returns": "Návratů: {{count}}",
+          "critical": "Kritická kategorie",
+          "signals": "Signálů: {{count}}",
+          "firstSignal": "První signál {{date}}",
+          "linked": "Propojeno",
+          "journal": "Průběh případu",
+          "actions": "Akce",
+          "note": "Komentář kanceláře",
+          "noteHint": "Vidí jen kancelář; do průběhu případu se nedostane.",
+          "noteSave": "Uložit komentář",
+          "open": "Otevřít případ",
+          "backfill": "z doby před spuštěním",
+          "stuck": "Zaseklý",
+          "place": "Objekt"
+        },
+        "next": {
+          "new": "Čeká na řešitele · signálů: {{signals}}",
+          "returned": "Vrátil se · čeká na řešitele",
+          "in_work": "V řešení od {{date}}",
+          "watching": "Vyřeší se {{until}}, pokud nepřijde nový signál a proběhnou další pobyty: {{left}} (zatím {{seen}} z {{needed}})",
+          "watchingDue": "Lhůta ověření uplynula, ale pobytů je málo: {{seen}} z {{needed}}. Čekáme do {{latest}}",
+          "resolved": "Vyřešen {{date}}",
+          "resolvedFirst": "napoprvé",
+          "resolvedAfter": "po návratech: {{count}}",
+          "resolvedFew": "ověřeno na malém počtu pobytů",
+          "resolvedManual": "označen ručně",
+          "accepted": "Přijat bez opravy · {{reason}} · {{who}}, {{date}} · přezkoumat {{review}}",
+          "acceptedDue": "Čas přezkoumat: termín {{review}} uplynul",
+          "dismissed": "Zamítnut · {{reason}} · {{who}}, {{date}}"
+        },
+        "stuck": {
+          "overdue": "úkol je po termínu",
+          "no_action": "nikdo ho nevzal déle než {{hours}} h",
+          "no_movement": "bez pohybu déle než {{hours}} h",
+          "long_watch": "ověření se protahuje",
+          "returns": "vrátil se {{count}}×"
+        },
+        "rule": {
+          "task": "úkol zaměstnance",
+          "chat": "zpráva hosta o poruše",
+          "review": "recenze s nízkým hodnocením",
+          "repeat": "druhý signál během 90 dní",
+          "area": "téma je tu častější než jinde",
+          "clean_scores": "dvě hodnocení čistoty «špatné» během 30 dní"
+        },
+        "unit": {
+          "task": "úkol",
+          "review": "recenze hosta",
+          "message": "zpráva hosta",
+          "comment": "komentář uklízečky",
+          "score": "hodnocení hosta «špatné»",
+          "step": "krok plánu"
+        },
+        "evidence": {
+          "confirmed": "s fotkami práce",
+          "no_photo": "bez fotek — nepotvrzeno",
+          "office_only": "uzavřela kancelář bez řešitele — nepotvrzeno"
+        },
+        "reasons": {
+          "outside_control": "mimo náš vliv",
+          "planned_later": "odloženo podle plánu",
+          "property_feature": "zvláštnost objektu",
+          "settled_with_guest": "vyřešeno s hostem",
+          "false_signal": "falešný signál",
+          "not_this_property": "netýká se objektu",
+          "duplicate": "duplikát",
+          "not_quality": "netýká se kvality",
+          "automation_wrong": "pravidlo se spletlo"
+        },
+        "events": {
+          "opened": "Otevřen: {{rule}}",
+          "signal": "Signál: {{unit}}",
+          "returned": "Vrátil se: {{unit}} po opravě · návrat {{returns}}",
+          "work_linked": "Propojeno: {{what}}",
+          "work_linked_hand": "Propojeno ručně: {{what}}",
+          "work_unlinked": "Odpojeno: {{what}}",
+          "work_unlinked_hand": "Odpojeno ručně: {{what}}",
+          "work_assigned": "Převzato do řešení",
+          "work_cancelled": "Práce zrušena — znovu čeká na řešitele",
+          "fixed": "Opraveno · {{evidence}}",
+          "photos": "fotek: {{count}}",
+          "watch_started": "Ověření: {{days}} dní a pobytů: {{stays}}, do {{until}}",
+          "watch_doubled": "lhůta zdvojena",
+          "watch_after_return": "po návratu",
+          "stay_passed": "Pobyt proběhl bez signálu · {{seen}} z {{needed}}",
+          "watch_extended_stays": "Lhůta uplynula, pobytů je málo ({{seen}} z {{needed}}) — čekáme až 60 dní",
+          "watch_extended_hand": "Ověření prodlouženo o {{days}} dní, do {{until}}",
+          "resolved_ok": "Vyřešen",
+          "resolved_few_stays": "Vyřešen · málo pobytů k ověření",
+          "resolved_manual": "Ručně označen jako vyřešený",
+          "accepted": "Přijat bez opravy · {{reason}}",
+          "dismissed": "Zamítnut · {{reason}}",
+          "reopened": "Vrácen do řešení",
+          "state_set": "Stav změněn ručně: {{reason}}",
+          "loaded": "z historie"
+        },
+        "link": {
+          "title": "Propojit úkol",
+          "select": "Úkol tohoto objektu",
+          "none": "Není co propojit",
+          "link": "Propojit",
+          "unlink": "Odpojit",
+          "manual": "ručně",
+          "review": "Recenze · {{channel}}",
+          "message": "Zpráva hosta · {{channel}}",
+          "comment": "Komentář uklízečky",
+          "score": "Hodnocení hosta",
+          "step": "Krok plánu",
+          "aspects": "hodnocení: {{list}}",
+          "doneBy": "provedl(a) {{name}}",
+          "excluded": "odpojeno ručně",
+          "returnMark": "vrátilo případ"
+        },
+        "actions": {
+          "accept": "Přijmout bez opravy",
+          "dismiss": "Zamítnout",
+          "reopen": "Vrátit do řešení",
+          "extend": "Prodloužit ověření",
+          "resolve": "Označit jako vyřešený",
+          "reason": "Důvod",
+          "reviewOn": "Přezkoumat",
+          "days": "O kolik dní",
+          "confirm": "Potvrdit",
+          "cancel": "Zrušit",
+          "failed": "Nepodařilo se"
+        },
+        "notFound": "Případ nenalezen"
       }
     },
     "supplies": {
@@ -3636,7 +3806,20 @@
     "problemNotArchived": "Úkol není v archivu — natrvalo lze smazat jen úkol z archivu",
     "problemDueInvalid": "Termín je od včerejška do jednoho roku dopředu",
     "problemDueOfficeOnly": "Termín nastavuje jen kancelář",
-    "boardTabOrderInvalid": "Toto pořadí není seznam nástěnek. Obnovte stránku."
+    "boardTabOrderInvalid": "Toto pořadí není seznam nástěnek. Obnovte stránku.",
+    "caseNotFound": "Případ nenalezen",
+    "caseDecided": "O případu už bylo rozhodnuto",
+    "caseReasonNeeded": "Vyberte důvod",
+    "caseReviewDay": "Den přezkoumání musí být v budoucnu",
+    "caseOpen": "Případ už je otevřený",
+    "caseKeyTaken": "K tomuto tématu má objekt už otevřený případ",
+    "caseNotWatched": "Prodloužit lze jen ověření",
+    "caseExtendDays": "Ověření lze prodloužit o 1–60 dní",
+    "caseNotOpen": "Tento případ nelze označit jako vyřešený",
+    "caseNoteLong": "Komentář může mít nejvýše 2000 znaků",
+    "caseAction": "Neznámá akce",
+    "caseTaskNotFound": "Úkol nenalezen",
+    "caseTaskOtherPlace": "Úkol patří jinému objektu"
   },
   "push": {
     "cleaning_new": {
