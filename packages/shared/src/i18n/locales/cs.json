@@ -1486,7 +1486,7 @@
         },
         "rule": {
           "task": "úkol zaměstnance",
-          "chat": "zpráva hosta o poruše",
+          "chat": "naléhavá zpráva od hosta",
           "review": "recenze s nízkým hodnocením",
           "repeat": "druhý signál během 90 dní",
           "area": "téma je tu častější než jinde",

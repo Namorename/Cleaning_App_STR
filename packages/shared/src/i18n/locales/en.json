@@ -1464,7 +1464,7 @@
         },
         "rule": {
           "task": "a staff task",
-          "chat": "a guest message about a breakage",
+          "chat": "an urgent message from a guest",
           "review": "a review with a low score",
           "repeat": "a second signal within 90 days",
           "area": "the theme is more frequent here than elsewhere",

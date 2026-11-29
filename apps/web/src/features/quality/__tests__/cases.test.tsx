@@ -406,7 +406,7 @@ describe('the page of a case', () => {
     expect(screen.getByText('Возвратов: 1')).toBeInTheDocument();
     expect(screen.getByText(/Решится 03\.12/)).toBeInTheDocument();
     const journal = screen.getByRole('region', { name: 'Лента случая' });
-    expect(within(journal).getByText('Открыт: сообщение гостя о поломке')).toBeInTheDocument();
+    expect(within(journal).getByText('Открыт: срочное сообщение гостя')).toBeInTheDocument();
     expect(
       within(journal).getByText('Принят без исправления · вне нашего влияния'),
     ).toBeInTheDocument();
