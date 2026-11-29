@@ -47,7 +47,7 @@ node scripts/cloud-read.mjs docs/rollout/property_cases_shape.sql
 mkdir -p ../parked-1128 && mv supabase/migrations/20261128130000_property_cases.sql ../parked-1128/
 HEAD_WANT=20261126160000
 LIST_WANT="20261128120000_review_cleaning_links.sql"
-SHA_WANT=<sha256 миграции 1 — раздел «Отпечатки»>
+SHA_WANT=67003d93f8ab64572a5206c0e6fcb4a64ead563654495f594e0c67f879fd4cdf
 [ "$(sha256sum supabase/migrations/20261128120000_review_cleaning_links.sql | cut -d' ' -f1)" = "$SHA_WANT" ] &&
 [ "$(node scripts/cloud-read.mjs docs/rollout/remote_head.sql |
      node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{process.stdout.write(String(JSON.parse(s)[0].head))}catch{}})")" = "$HEAD_WANT" ] &&
@@ -65,7 +65,7 @@ npx supabase db push --linked --skip-vault
 mv ../parked-1128/20261128130000_property_cases.sql supabase/migrations/ && git status --short supabase/migrations
 HEAD_WANT=20261128120000
 LIST_WANT="20261128130000_property_cases.sql"
-SHA_WANT=<sha256 миграции 2 — раздел «Отпечатки»>
+SHA_WANT=da92d801a21e7f642af4792593de0ede33c8c2aa0da616693f639649b1c129dd
 # та же застава, что в шаге 1, с этими HEAD_WANT, LIST_WANT, SHA_WANT и файлом 20261128130000_property_cases.sql
 ```
 
@@ -141,8 +141,8 @@ rm -rf "$OUT"
 
 | Файл | sha256 |
 |---|---|
-| `20261128120000_review_cleaning_links.sql` | см. последний коммит ветки: `sha256sum supabase/migrations/20261128120000_review_cleaning_links.sql` |
-| `20261128130000_property_cases.sql` | так же |
+| `20261128120000_review_cleaning_links.sql` | `67003d93f8ab64572a5206c0e6fcb4a64ead563654495f594e0c67f879fd4cdf` |
+| `20261128130000_property_cases.sql` | `da92d801a21e7f642af4792593de0ede33c8c2aa0da616693f639649b1c129dd` |
 
 Ожидаемые md5 функций, права, триггеры и задание — `property_cases_shape_expected.json` (`after_links`,
 `after`), собраны с временной базы из файлов; локальный стенд даёт ту же форму.
@@ -157,4 +157,35 @@ rm -rf "$OUT"
 
 ## Проверки до выката
 
-См. отчёт ветки (раздел «Проверки» дополняется по ходу); числа загрузки и сверки — `docs/property-cases.md` §9.
+Всё 29.11.2026, на финальном коде ветки:
+
+- **SQL:** репетиция `rehearsal-property-cases-1128.mjs` — GREEN, 79 наборов, 4035 проверок на всех
+  миграциях. Новый набор `property_cases.sql` — 71 проверка:
+  - правила и сроки, каждый переход, открытие по каждому правилу, широкие темы;
+  - возвраты, «Решён» вручную и возврат после него;
+  - ручные решения и права; связь и отвязка руками сильнее ночи; повторная отвязка без второй строки;
+  - зависшие и момент загрузки, дата пересмотра;
+  - идемпотентность ночи, отметка загрузки, ошибка одного случая не роняет ночь;
+  - старт и отказ второго старта, задание ночи, ожидание блокировки.
+
+  Новый набор `review_cleaning_links.sql` — 18 проверок: все виды связки, отменённая уборка, бронь
+  чужого дома, срез брони, связка один раз, ночь «не закрыта → найдена», права, ретеншн 12 месяцев.
+  Дополнены `table_grants.sql`, `retention_keeps_work.sql` (+3 таблицы) и `guest_data_retention.sql`
+  (ключ связок в ответе чистки).
+- **Форма:** временная база из файлов = локальный стенд (функции, права, триггеры, задание); облако =
+  `before` (прочитано 29.11).
+- **Панель:** `tsc` 0, `eslint` 0, vitest 235 файлов / 3510 тестов (в том числе паритет API);
+  `next build` успешно.
+- **Телефон:** jest 240 наборов / 4188 тестов. В одном прогоне из двух упал плавающий
+  `problems/schema.test.ts` «queueProblems … by name»; отдельно он проходит, код телефона ветка не
+  трогала.
+- **Скрипты:** 70. **Функции (deno):** 742.
+- **Обзоры:** сервер и панель — независимые агенты по очереди; CRITICAL нет. HIGH (возврат после
+  ручного «Решён»; прежние ярлыки у компании без старта) и все MEDIUM исправлены и покрыты тестами.
+- **Живая проверка на стенде** (локальная копия облака, `next start` :8096):
+  - карточка объекта и страница случая в светлой и тёмной темах;
+  - фильтр; ширина 390 px без боковой прокрутки;
+  - запись и стирание комментария офиса;
+  - ошибок в консоли и запросах нет.
+
+Числа загрузки, связки и сверки — `docs/property-cases.md` §9.
