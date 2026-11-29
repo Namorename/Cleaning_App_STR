@@ -39,7 +39,7 @@ export function CaseStepsLine({ row }: { row: Pick<CaseRow, 'state' | 'returns'>
   const steps = caseSteps(row);
   return (
     <ol
-      aria-label={t('panel.quality.cases.labels.journal')}
+      aria-label={t('panel.quality.cases.labels.steps')}
       className="flex flex-wrap items-center gap-1 text-xs"
     >
       {steps.map((step, index) => (
@@ -80,10 +80,6 @@ const EVENT_TONE: Readonly<Partial<Record<CaseEvent['kind'], Tone>>> = {
   dismissed: 'cancelled',
 };
 
-/**
- * The timeline of a case, oldest first: what was said, what was done and by whom, the watch and how
- * it ended. Words only of codes and numbers — no guest's text; a loaded line says so.
- */
 /** Units known to the day only: a review's time is cut, so its line names the day it speaks of. */
 const DAY_ONLY_UNITS: ReadonlySet<string> = new Set(['review', 'score']);
 
@@ -96,6 +92,10 @@ function EventTime({ event, language }: { event: CaseEvent; language: Language }
   return <time dateTime={event.at}>{formatDateTime(event.at, language)}</time>;
 }
 
+/**
+ * The timeline of a case, oldest first: what was said, what was done and by whom, the watch and how
+ * it ended. Words only of codes and numbers — no guest's text; a loaded line says so.
+ */
 export function CaseTimeline({ detail }: { detail: CaseDetail }) {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -124,11 +124,6 @@ export function CaseTimeline({ detail }: { detail: CaseDetail }) {
       ))}
     </ol>
   );
-}
-
-/** The day a case's first signal speaks of, as the list and the page show it. */
-export function firstSignalDay(row: Pick<CaseRow, 'first_signal_on'>): string {
-  return row.first_signal_on;
 }
 
 /** The day of a moment, the company's. */

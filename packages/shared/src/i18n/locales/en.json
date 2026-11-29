@@ -1436,7 +1436,8 @@
           "open": "Open case",
           "backfill": "from before the start",
           "stuck": "Stuck",
-          "place": "Property"
+          "place": "Property",
+          "steps": "The path of the case"
         },
         "next": {
           "new": "Waiting for someone · signals: {{signals}}",
@@ -1459,7 +1460,7 @@
           "no_action": "nobody took it for over {{hours}} h",
           "no_movement": "no movement for over {{hours}} h",
           "long_watch": "the check is taking long",
-          "returns": "came back {{count}} times",
+          "returns": "returns: {{count}}",
           "review_due": "time to review the decision"
         },
         "rule": {
@@ -1549,7 +1550,10 @@
           "days": "By how many days",
           "confirm": "Confirm",
           "cancel": "Cancel",
-          "failed": "That did not work"
+          "failed": "That did not work",
+          "reopenAsk": "Bring the case back into work?",
+          "reopenReturn": "It will count as a return.",
+          "resolveAsk": "Mark the case resolved without a watch?"
         },
         "notFound": "Case not found"
       }

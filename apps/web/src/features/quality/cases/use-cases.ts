@@ -48,12 +48,20 @@ function useSettle(caseId: string) {
   };
 }
 
+/** A refusal means the case moved under the page: read it again, so it offers what holds now. */
+function useReread(caseId: string) {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: caseKeys.detail(caseId) });
+}
+
 export function useDecideCase(caseId: string) {
   const client = useSupabase();
   const settle = useSettle(caseId);
+  const reread = useReread(caseId);
   return useMutation({
     mutationFn: (decision: CaseDecision) => decideCase(client, caseId, decision),
     onSuccess: settle,
+    onError: reread,
   });
 }
 
@@ -65,9 +73,11 @@ export interface LinkVariables {
 export function useLinkCaseProblem(caseId: string) {
   const client = useSupabase();
   const settle = useSettle(caseId);
+  const reread = useReread(caseId);
   return useMutation({
     mutationFn: ({ problemId, link }: LinkVariables) =>
       linkCaseProblem(client, caseId, problemId, link),
     onSuccess: settle,
+    onError: reread,
   });
 }

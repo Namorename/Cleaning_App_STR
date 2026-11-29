@@ -1871,6 +1871,10 @@ begin
     do update set excluded = false, link_source = 'manual', linked_by = v_actor, linked_at = now();
     perform public.property_case_event(p_case_id, 'work_linked', now(), v_actor, false,
       jsonb_build_object('problem_id', p_problem_id, 'by', 'hand'));
+  elsif exists (select 1 from public.property_case_links l
+                where l.case_id = p_case_id and l.problem_id = p_problem_id and l.excluded) then
+    -- Unlinked already (a second click, a retry): nothing to change, nothing to write.
+    return public.property_case_detail(p_case_id);
   else
     insert into public.property_case_links (case_id, host_id, problem_id, unit_kind, is_signal, is_work,
                                             signal_on, link_source, excluded, linked_by)

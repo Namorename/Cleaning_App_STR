@@ -51,15 +51,18 @@ interface ThemeCaseLeadProps {
   state: ThemeState;
   /** The place's cases; undefined while they are read (the old label stands meanwhile). */
   cases: readonly CaseRow[] | undefined;
+  /** The company's start day of the cases; null — not started, and every theme keeps its label. */
+  since: string | null | undefined;
 }
 
 /**
  * Before a theme's name on the place card: its case's state (to the case's page), or — where the old
  * label spoke of work the cases now follow — «История до запуска»; a theme with one signal says so.
+ * A company that has not started the cases sees the labels as they were.
  */
-export function ThemeCaseLead({ theme, state, cases }: ThemeCaseLeadProps) {
+export function ThemeCaseLead({ theme, state, cases, since }: ThemeCaseLeadProps) {
   const { t } = useTranslation();
-  if (cases === undefined) {
+  if (cases === undefined || since === undefined || since === null) {
     return <StateChip state={state} />;
   }
   const found = caseOfTheme(cases, theme);
@@ -67,6 +70,7 @@ export function ThemeCaseLead({ theme, state, cases }: ThemeCaseLeadProps) {
     return (
       <Link
         href={caseHref(found.id)}
+        aria-label={`${t(`panel.quality.cases.state.${found.state}`)} · ${t('panel.quality.cases.labels.open')}`}
         className="rounded-full focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <CaseStateChip state={found.state} />
@@ -159,10 +163,12 @@ export function PlaceCases({ placeId }: { placeId: number }) {
         </div>
       </div>
       <p className="text-sm text-muted-foreground">{t('panel.quality.cases.hint')}</p>
-      {read.isError ? (
-        <ErrorState message={t('panel.quality.cases.loadError')} error={read.error} />
-      ) : read.data === undefined ? (
-        <LoadingState>{t('common.loading')}</LoadingState>
+      {read.data === undefined ? (
+        read.isError ? (
+          <ErrorState message={t('panel.quality.cases.loadError')} error={read.error} />
+        ) : (
+          <LoadingState>{t('common.loading')}</LoadingState>
+        )
       ) : read.data.since === null && read.data.cases.length === 0 ? (
         <EmptyState>{t('panel.quality.cases.empty.off')}</EmptyState>
       ) : (

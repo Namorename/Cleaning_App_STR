@@ -77,9 +77,11 @@ interface ThemesBlockProps {
   emptyText?: string;
   /** The place's cases: a theme shows its case's state (undefined while read). */
   cases: readonly CaseRow[] | undefined;
+  /** The company's start day of the cases (null: not started; undefined while read). */
+  since: string | null | undefined;
 }
 
-function ThemesBlock({ title, place, lines, emptyText, cases }: ThemesBlockProps) {
+function ThemesBlock({ title, place, lines, emptyText, cases, since }: ThemesBlockProps) {
   return (
     <section
       aria-label={title}
@@ -94,7 +96,9 @@ function ThemesBlock({ title, place, lines, emptyText, cases }: ThemesBlockProps
             <PlaceThemeItem
               key={line.theme}
               line={line}
-              lead={<ThemeCaseLead theme={line.theme} state={line.state} cases={cases} />}
+              lead={
+                <ThemeCaseLead theme={line.theme} state={line.state} cases={cases} since={since} />
+              }
               action={
                 <ThemePlanButton placeId={place.id} placeName={place.name} theme={line.theme} />
               }
@@ -149,7 +153,9 @@ function PlaceCard({ card }: { card: QualityPlaceCard }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const view = placeCardOf(card);
-  const cases = usePlaceCases(card.place.id).data?.cases;
+  const placeCases = usePlaceCases(card.place.id).data;
+  const cases = placeCases?.cases;
+  const since = placeCases?.since;
   const ratingNote =
     card.grain === 'week'
       ? t('panel.quality.rating.threeMonths', { from: formatDay(card.rating_from, language) })
@@ -178,6 +184,7 @@ function PlaceCard({ card }: { card: QualityPlaceCard }) {
             lines={view.important}
             emptyText={t('panel.quality.card.noImportant')}
             cases={cases}
+            since={since}
           />
           {view.others.length === 0 ? null : (
             <ThemesBlock
@@ -185,6 +192,7 @@ function PlaceCard({ card }: { card: QualityPlaceCard }) {
               place={card.place}
               lines={view.others}
               cases={cases}
+              since={since}
             />
           )}
         </>

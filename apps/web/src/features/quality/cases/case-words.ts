@@ -75,7 +75,11 @@ export function caseNextLine(
         return t('panel.quality.cases.next.watchingDue', {
           seen,
           needed,
-          latest: short(addDays(dayOf(row.fixed_at), MAX_WATCH_DAYS)),
+          // Sixty days after the fix, or the end of a watch the office extended beyond that.
+          latest: short(
+            [addDays(dayOf(row.fixed_at), MAX_WATCH_DAYS), row.watch_until].sort().at(-1) ??
+              row.watch_until,
+          ),
         });
       }
       // A house of many rooms passes more stays than the watch asks: then only the days are left.

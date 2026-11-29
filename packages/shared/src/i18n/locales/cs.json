@@ -1458,7 +1458,8 @@
           "open": "Otevřít případ",
           "backfill": "z doby před spuštěním",
           "stuck": "Zaseklý",
-          "place": "Objekt"
+          "place": "Objekt",
+          "steps": "Cesta případu"
         },
         "next": {
           "new": "Čeká na řešitele · signálů: {{signals}}",
@@ -1481,7 +1482,7 @@
           "no_action": "nikdo ho nevzal déle než {{hours}} h",
           "no_movement": "bez pohybu déle než {{hours}} h",
           "long_watch": "ověření se protahuje",
-          "returns": "vrátil se {{count}}×",
+          "returns": "návratů: {{count}}",
           "review_due": "čas přezkoumat rozhodnutí"
         },
         "rule": {
@@ -1571,7 +1572,10 @@
           "days": "O kolik dní",
           "confirm": "Potvrdit",
           "cancel": "Zrušit",
-          "failed": "Nepodařilo se"
+          "failed": "Nepodařilo se",
+          "reopenAsk": "Vrátit případ do práce?",
+          "reopenReturn": "Započítá se jako návrat.",
+          "resolveAsk": "Označit případ jako vyřešený bez kontroly?"
         },
         "notFound": "Případ nenalezen"
       }

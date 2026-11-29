@@ -473,6 +473,18 @@ select public.property_case_take(pg_temp.a(), 900128008, null, 'ca100004-0000-40
 select pg_temp.check('S9: a task taken away by hand is not linked again by the night',
   (select row(l.excluded, l.link_source)::text from public.property_case_links l where l.problem_id = pg_temp.u(9)),
   '(t,manual)');
+create temp table unlinked_once as
+select count(*) as n from public.property_case_events e
+where e.case_id = (pg_temp.case_of(900128008, 'ca100004-0000-4000-8000-000000000000')).id
+  and e.kind = 'work_unlinked';
+select pg_temp.boss();
+select public.link_property_case_problem(
+  (pg_temp.case_of(900128008, 'ca100004-0000-4000-8000-000000000000')).id, pg_temp.u(9), false);
+select pg_temp.office();
+select pg_temp.check('S9: taken away again (a second click): no second line in the journal',
+  (select count(*) from public.property_case_events e
+   where e.case_id = (pg_temp.case_of(900128008, 'ca100004-0000-4000-8000-000000000000')).id
+     and e.kind = 'work_unlinked'), (select n from unlinked_once));
 select pg_temp.boss();
 select public.link_property_case_problem(
   (pg_temp.case_of(900128008, 'ca100004-0000-4000-8000-000000000000')).id, pg_temp.u(9), true);

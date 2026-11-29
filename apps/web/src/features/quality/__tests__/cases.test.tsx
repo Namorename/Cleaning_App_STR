@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { i18n } from '@/lib/i18n';
 
@@ -18,11 +18,13 @@ const state: {
   detail: { data?: CaseDetail | null; isError: boolean; error: unknown };
   decided: CaseDecision[];
   linked: { problemId: string; link: boolean }[];
+  decideError: unknown;
 } = {
   place: { isError: false, error: null },
   detail: { isError: false, error: null },
   decided: [],
   linked: [],
+  decideError: null,
 };
 
 vi.mock('../cases/use-cases', () => ({
@@ -30,12 +32,14 @@ vi.mock('../cases/use-cases', () => ({
   useCaseDetail: () => state.detail,
   useDecideCase: () => ({
     mutate: (decision: CaseDecision) => state.decided.push(decision),
+    reset: () => undefined,
     isPending: false,
-    isError: false,
-    error: null,
+    isError: state.decideError !== null,
+    error: state.decideError,
   }),
   useLinkCaseProblem: () => ({
     mutate: (variables: { problemId: string; link: boolean }) => state.linked.push(variables),
+    reset: () => undefined,
     isPending: false,
     isError: false,
     error: null,
@@ -380,25 +384,48 @@ describe('a theme of the place card', () => {
         theme="hot_water"
         state="in_work"
         cases={[rowOf({ state: 'watching', watch_until: '2026-12-03' })]}
+        since="2026-11-28"
       />,
     );
-    expect(screen.getByRole('link', { name: 'На проверке' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'На проверке · Открыть случай' })).toHaveAttribute(
       'href',
       '/quality/cases/c0000000-0000-4000-8000-000000000001',
     );
   });
 
   test('old work with no case is history; one signal says so; while read, the old label stands', () => {
-    const { rerender } = render(<ThemeCaseLead theme="tv" state="fixed" cases={[]} />);
+    const { rerender } = render(
+      <ThemeCaseLead theme="tv" state="fixed" cases={[]} since="2026-11-28" />,
+    );
     expect(screen.getByText('История до запуска')).toBeInTheDocument();
-    rerender(<ThemeCaseLead theme="tv" state="single" cases={[]} />);
+    rerender(<ThemeCaseLead theme="tv" state="single" cases={[]} since="2026-11-28" />);
     expect(screen.getByText('Единичный сигнал')).toBeInTheDocument();
-    rerender(<ThemeCaseLead theme="tv" state="in_work" cases={undefined} />);
+    rerender(<ThemeCaseLead theme="tv" state="in_work" cases={undefined} since={undefined} />);
     expect(screen.getByText('В работе')).toBeInTheDocument();
+  });
+
+  test('a company that has not started the cases keeps every label as it was', () => {
+    const { rerender } = render(
+      <ThemeCaseLead theme="tv" state="in_work" cases={[]} since={null} />,
+    );
+    expect(screen.getByText('В работе')).toBeInTheDocument();
+    expect(screen.queryByText('История до запуска')).not.toBeInTheDocument();
+    rerender(<ThemeCaseLead theme="tv" state="fixed" cases={[]} since={null} />);
+    expect(screen.queryByText('История до запуска')).not.toBeInTheDocument();
   });
 });
 
 describe('the page of a case', () => {
+  // The page reads today from the clock: the fixtures' days stay ahead of it whatever the date.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-28T12:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    state.decideError = null;
+  });
+
   test('its state, what it waits for, its timeline and what it holds', () => {
     state.detail = { data: detailOf(), isError: false, error: null };
     render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
@@ -455,7 +482,7 @@ describe('the page of a case', () => {
       target: { value: 'p0000000-0000-4000-8000-000000000009' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Связать' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Отвязать' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Отвязать: Нет горячей воды' }));
     expect(state.linked).toEqual([
       { problemId: 'p0000000-0000-4000-8000-000000000009', link: true },
       { problemId: 'p0000000-0000-4000-8000-000000000001', link: false },
@@ -464,6 +491,10 @@ describe('the page of a case', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Отклонить' }));
     fireEvent.click(screen.getByRole('button', { name: 'Продлить проверку' }));
     fireEvent.click(screen.getByRole('button', { name: 'Вернуть в работу' }));
+    expect(
+      screen.getByText('Вернуть случай в работу? Это засчитается как возврат.'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить' }));
     expect(state.decided).toEqual([
       { action: 'accept', reason: 'outside_control', reviewOn: undefined },
       { action: 'dismiss', reason: 'false_signal' },
@@ -488,6 +519,68 @@ describe('the page of a case', () => {
     expect(screen.queryByRole('button', { name: 'Отклонить' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Вернуть в работу' })).toBeInTheDocument();
     expect(screen.getByText('Отклонён · ложный сигнал · Менеджер 01, 27.11')).toBeInTheDocument();
+  });
+
+  test('resolving by hand asks first, and a cancel sends nothing', () => {
+    state.detail = { data: detailOf(), isError: false, error: null };
+    render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Отметить решённым' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+    expect(state.decided).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Отметить решённым' }));
+    expect(screen.getByText('Отметить случай решённым без проверки?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить' }));
+    expect(state.decided).toEqual([{ action: 'resolve', reason: 'automation_wrong' }]);
+  });
+
+  test('a task to link names its day and status; the review day starts tomorrow', () => {
+    state.detail = { data: detailOf(), isError: false, error: null };
+    render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
+    expect(
+      screen.getByRole('option', { name: 'Капает кран · 25.11 · Открыто' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Пересмотреть')).toHaveAttribute('min', '2026-11-29');
+  });
+
+  test('a review shows its channel and aspects in words, not codes', () => {
+    const scoreLink = {
+      id: 11,
+      unit: 'review' as const,
+      is_signal: true,
+      is_work: false,
+      caused_return: true,
+      day: '2026-11-16',
+      source: 'auto' as const,
+      excluded: false,
+      linked_at: '2026-11-20T10:00:00Z',
+      linked_by_name: null,
+      problem: null,
+      signal: { kind: 'review', channel: 'booking', aspects: { cleanliness: 2 } },
+      step: null,
+    };
+    state.detail = {
+      data: detailOf({ links: [...detailOf().links, scoreLink] }),
+      isError: false,
+      error: null,
+    };
+    render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
+    const linked = screen.getByRole('region', { name: 'Что связано' });
+    expect(within(linked).getByText(/Booking\.com/)).toBeInTheDocument();
+    expect(within(linked).getByText(/чистота 2/)).toBeInTheDocument();
+    expect(within(linked).queryByText(/cleanliness/)).not.toBeInTheDocument();
+  });
+
+  test('a refusal of the server is said in words, with no raw text', () => {
+    state.decideError = {
+      message: 'Case 1 is already decided',
+      hint: 'serverErrors.caseDecided',
+      details: null,
+      code: 'P0001',
+    };
+    state.detail = { data: detailOf(), isError: false, error: null };
+    render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('По случаю уже принято решение');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Case 1 is already decided');
   });
 
   test('a case not of the company is not found', () => {
