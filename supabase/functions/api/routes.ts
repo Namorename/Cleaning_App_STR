@@ -48,6 +48,16 @@ const STAFF_ROLE = ["cleaner", "tech", "head_tech", "reception", "manager", "adm
 const CHANNEL = ["airbnb", "booking", "vrbo", "direct", "google", "other"];
 // The card palette (packages/shared/src/boards, CARD_COLORS); save_manager_card checks the same.
 const CARD_COLOR = ["blue", "sky", "teal", "green", "olive", "violet", "orchid", "slate"];
+// The cases of «Качество объектов» (20261128130000, 20261129120000; docs/property-cases.md).
+const CASE_STATE = ["new", "in_work", "watching", "resolved", "returned", "accepted", "dismissed"];
+const CASE_AREA = ["cleanliness", "tech", "checkin", "comfort"];
+const CASE_ACTION = ["accept", "dismiss", "reopen", "extend"];
+const CASE_REASON = [
+  "outside_control", "planned_later", "property_feature", "settled_with_guest",
+  "false_signal", "not_this_property", "duplicate", "not_quality",
+];
+const SOURCE_KIND = ["review", "message", "task", "comment", "step"];
+const QUALITY_WINDOW = ["14d", "1m", "3m", "6m", "12m"];
 
 const PATH_UUID = (arg: string): ParamSpec => ({ name: "id", arg, kind: "uuid", required: true });
 const PATH_ID = (arg: string): ParamSpec => ({ name: "id", arg, kind: "id", required: true });
@@ -348,6 +358,133 @@ export const ROUTES: readonly Route[] = [
       { name: "steps", arg: "p_steps", kind: "textList", nullable: true, maxLength: 500, maxItems: 100 },
     ],
     objectIdOf: writeId,
+  },
+  {
+    operationId: "listCases",
+    method: "GET",
+    path: "/v1/cases",
+    scope: "quality:read",
+    fn: "api_v1_list_cases",
+    kind: "list",
+    params: [
+      { name: "property_id", arg: "p_property_id", kind: "id" },
+      { name: "area", arg: "p_area", kind: "text", enum: CASE_AREA },
+      { name: "state", arg: "p_state", kind: "text", list: true, enum: CASE_STATE },
+      { name: "stuck", arg: "p_stuck", kind: "boolean" },
+      { name: "theme", arg: "p_theme", kind: "text", maxLength: 40 },
+      { name: "include_closed", arg: "p_include_closed", kind: "boolean" },
+    ],
+    cursor: byField("_sort", "p_after_opened", "datetime", "uuid"),
+  },
+  {
+    operationId: "getCase",
+    method: "GET",
+    path: "/v1/cases/{id}",
+    scope: "quality:read",
+    fn: "api_v1_get_case",
+    kind: "item",
+    params: [PATH_UUID("p_id")],
+  },
+  {
+    operationId: "listCaseSources",
+    method: "GET",
+    path: "/v1/cases/{id}/sources",
+    scope: "quality:read",
+    fn: "api_v1_list_case_sources",
+    kind: "list",
+    params: [
+      PATH_UUID("p_id"),
+      { name: "kind", arg: "p_kind", kind: "text", list: true, enum: SOURCE_KIND },
+      { name: "channel", arg: "p_channel", kind: "text", list: true, enum: CHANNEL },
+    ],
+  },
+  {
+    operationId: "listQualityThemes",
+    method: "GET",
+    path: "/v1/quality/themes",
+    scope: "quality:read",
+    fn: "api_v1_list_quality_themes",
+    kind: "list",
+    params: [
+      { name: "theme", arg: "p_theme", kind: "text", maxLength: 40 },
+      { name: "property_id", arg: "p_property_id", kind: "id" },
+    ],
+  },
+  {
+    operationId: "listQualitySources",
+    method: "GET",
+    path: "/v1/quality/sources",
+    scope: "quality:read",
+    fn: "api_v1_list_quality_sources",
+    kind: "list",
+    params: [
+      { name: "theme", arg: "p_theme", kind: "text", required: true, maxLength: 40 },
+      { name: "property_id", arg: "p_property_id", kind: "id" },
+      { name: "window", arg: "p_window", kind: "text", enum: QUALITY_WINDOW },
+      { name: "kind", arg: "p_kind", kind: "text", list: true, enum: SOURCE_KIND },
+      { name: "channel", arg: "p_channel", kind: "text", list: true, enum: CHANNEL },
+    ],
+    // Newest first: the cursor is the last row's day and id, the next page is older.
+    cursor: byField("on", "p_after_on", "date", "text"),
+  },
+  {
+    operationId: "decideCase",
+    method: "POST",
+    path: "/v1/cases/{id}/decide",
+    scope: "quality:decide",
+    fn: "api_v1_decide_case",
+    kind: "write",
+    params: [PATH_UUID("p_id")],
+    body: [
+      { name: "action", arg: "p_action", kind: "text", required: true, enum: CASE_ACTION },
+      { name: "reason", arg: "p_reason", kind: "text", nullable: true, enum: CASE_REASON },
+      { name: "review_on", arg: "p_review_on", kind: "date", nullable: true },
+      // Days of a longer watch, 1 to 60 (decide_property_case checks the range).
+      { name: "days", arg: "p_days", kind: "id", nullable: true },
+    ],
+    objectIdOf: writeId,
+  },
+  {
+    operationId: "linkCaseTask",
+    method: "POST",
+    path: "/v1/cases/{id}/link-task",
+    scope: "quality:decide",
+    fn: "api_v1_link_case_task",
+    kind: "write",
+    params: [PATH_UUID("p_id")],
+    body: [{ name: "task_id", arg: "p_task_id", kind: "uuid", required: true }],
+    objectIdOf: writeId,
+  },
+  {
+    operationId: "unlinkCaseTask",
+    method: "POST",
+    path: "/v1/cases/{id}/unlink-task",
+    scope: "quality:decide",
+    fn: "api_v1_unlink_case_task",
+    kind: "write",
+    params: [PATH_UUID("p_id")],
+    body: [{ name: "task_id", arg: "p_task_id", kind: "uuid", required: true }],
+    objectIdOf: writeId,
+  },
+  {
+    operationId: "createCaseTask",
+    method: "POST",
+    path: "/v1/cases/{id}/tasks",
+    scope: "quality:decide",
+    fn: "api_v1_create_case_task",
+    kind: "write",
+    params: [PATH_UUID("p_id")],
+    body: [
+      { name: "title", arg: "p_title", kind: "text", required: true, maxLength: 200 },
+      { name: "description", arg: "p_description", kind: "text", nullable: true, maxLength: 10000 },
+      { name: "priority", arg: "p_priority", kind: "text", nullable: true, enum: PROBLEM_PRIORITY },
+      { name: "category_id", arg: "p_category_id", kind: "uuid", nullable: true },
+      { name: "due_on", arg: "p_due_on", kind: "date", nullable: true },
+    ],
+    objectIdOf: (body) => {
+      const id = body.task_id;
+      return typeof id === "string" ? id : null;
+    },
   },
 ];
 

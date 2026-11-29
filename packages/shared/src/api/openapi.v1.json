@@ -7,7 +7,7 @@
     "contact": {
       "name": "woom"
     },
-    "description": "The woom API gives your scripts, AI agents and integrations the same view of\nthe work that the woom panel has: properties, cleanings, tasks reported by\nthe team, staff, bookings and the photos and videos of a cleaning — and lets\nthem create tasks and assign people through the same rules the panel uses.\n\nEvery key belongs to one company and sees that company only. What a key may\ndo is chosen when it is made, scope by scope.\n\n**Words.** *Tasks* are what the team reports (a broken tap, missing towels).\n*Cleanings* are the jobs on a property: cleanings, inspections, mid-stay\ncleanings and the repair work done for a task (`type: maintenance`).\n*Boards* are the managers' own boards of *cards*, in columns of their own.\n\n## Quick start (5 minutes)\n\n1. An **admin** opens **Settings → API** in the woom panel, presses\n   **Create key**, keeps the **Read only** preset and copies the key. It is\n   shown once: keep it in a password manager or a secret store, never in code.\n2. Put it in your environment:\n\n   ```bash\n   export WOOM_API_KEY='woom_…'\n   export WOOM_API='https://<project-ref>.supabase.co/functions/v1/api'\n   ```\n\n3. Ask who you are:\n\n   ```bash\n   curl -s \"$WOOM_API/v1/me\" -H \"Authorization: Bearer $WOOM_API_KEY\"\n   ```\n\n   The answer names the key, its scopes and its company.\n4. List next week's cleanings:\n\n   ```bash\n   curl -s \"$WOOM_API/v1/cleanings?date_from=2026-11-02&date_to=2026-11-08\" \\\n     -H \"Authorization: Bearer $WOOM_API_KEY\"\n   ```\n\n5. With an **Operator** key, create a task for a technician. Every POST needs\n   an `Idempotency-Key`: repeat a request after a lost answer with the same\n   key and you get the first answer back, not a second task.\n\n   ```bash\n   curl -s -X POST \"$WOOM_API/v1/tasks\" \\\n     -H \"Authorization: Bearer $WOOM_API_KEY\" \\\n     -H \"Content-Type: application/json\" \\\n     -H \"Idempotency-Key: $(uuidgen)\" \\\n     -d '{\"title\": \"Dripping tap in the bathroom\", \"property_id\": 123456, \"priority\": \"high\"}'\n   ```\n\n## Authentication\n\nSend the key in the `Authorization` header, and only there:\n`Authorization: Bearer woom_…`. A key in the URL (`?key=`, `?api_key=`,\n`?access_token=`, `?token=`) is refused with `400 key-in-url` — URLs end up\nin logs. Keys are stored by woom only as a keyed hash; nobody, woom included,\ncan show a key again. Lost a key? Revoke it and make a new one.\n\nA key stops working when it is revoked, when it expires, and while the admin\nwho made it is no longer an active admin of the company (`key-suspended`; it\nworks again once she is). Writes are recorded in woom's journals in her name.\n\n## Scopes\n\nEach operation needs one scope; the table of operations below names it, and\nso does each operation's description. A scope is *normal* or *sensitive*:\nsensitive scopes carry personal data of staff or the addresses of\nproperties, are never part of the **Read only** or **Operator** presets, and\nare switched on by hand.\n\n| Scope | Group | Action | Level | Status | Used by |\n| --- | --- | --- | --- | --- | --- |\n| `properties:read` | properties | read | normal | available | `listProperties`, `getProperty` |\n| `properties:read_address` | properties | read | **sensitive** | available | `Property.address` |\n| `properties:write` | properties | write | **sensitive** | reserved | — |\n| `cleanings:read` | cleanings | read | normal | available | `listCleanings`, `getCleaning` |\n| `cleanings:assign` | cleanings | write | normal | available | `assignCleaning` |\n| `cleanings:create` | cleanings | write | normal | reserved | — |\n| `cleanings:update` | cleanings | write | normal | reserved | — |\n| `cleanings:cancel` | cleanings | write | normal | reserved | — |\n| `cleanings:read_steps` | cleanings | read | normal | reserved | — |\n| `tasks:read` | tasks | read | normal | available | `listTasks`, `getTask` |\n| `tasks:create` | tasks | write | normal | available | `createTask` |\n| `tasks:assign` | tasks | write | normal | available | `assignTask` |\n| `tasks:update` | tasks | write | normal | reserved | — |\n| `tasks:resolve` | tasks | write | normal | reserved | — |\n| `tasks:cancel` | tasks | write | normal | reserved | — |\n| `staff:read` | staff | read | normal | available | `listStaff`, `getStaffMember` |\n| `staff:read_names` | staff | read | **sensitive** | available | `TaskPerson.full_name`, `StaffMember.full_name` |\n| `staff:write` | staff | write | **sensitive** | reserved | — |\n| `bookings:read` | bookings | read | normal | available | `listBookings`, `getBooking` |\n| `bookings:read_prices` | bookings | read | **sensitive** | reserved | — |\n| `media:read` | media | read | normal | available | `listCleaningMedia`, `listTaskMedia` |\n| `media:download` | media | read | **sensitive** | reserved | — |\n| `settings:read` | settings | read | normal | available | `getSettings` |\n| `settings:write` | settings | write | **sensitive** | reserved | — |\n| `checklists:read` | checklists | read | normal | reserved | — |\n| `checklists:write` | checklists | write | **sensitive** | reserved | — |\n| `supplies:read` | supplies | read | normal | reserved | — |\n| `supplies:write` | supplies | write | normal | reserved | — |\n| `analytics:read` | analytics | read | normal | reserved | — |\n| `chat:read` | chat | read | **sensitive** | reserved | — |\n| `chat:write` | chat | write | **sensitive** | reserved | — |\n| `knowledge:read` | knowledge | read | **sensitive** | reserved | — |\n| `knowledge:write` | knowledge | write | **sensitive** | reserved | — |\n| `guest_signals:read` | guest_signals | read | **sensitive** | reserved | — |\n| `guest_signals:decide` | guest_signals | write | normal | reserved | — |\n| `boards:read` | boards | read | normal | available | `listBoards`, `listBoardCards` |\n| `boards:create_cards` | boards | write | normal | available | `createBoardCard` |\n| `webhooks:manage` | webhooks | write | **sensitive** | reserved | — |\n\nReserved scopes are listed so that integrations can plan for them; a key\ncannot hold them until their operations exist.\n\n## Presets\n\nA key keeps its preset, not a list: the preset is worked out again at every\nrequest, so a scope added to the API later joins every preset whose rule it\nmeets.\n\n| Preset | Gives | Today | Scopes added later |\n| --- | --- | --- | --- |\n| **Read only** (`read_only`) | every *normal* scope that reads | `boards:read`, `bookings:read`, `cleanings:read`, `media:read`, `properties:read`, `settings:read`, `staff:read`, `tasks:read` | a new normal read scope joins it; sensitive and writing scopes never do |\n| **Operator** (`operator`) | Read only, plus creating and assigning tasks and cleanings and adding cards to boards | `boards:create_cards`, `boards:read`, `bookings:read`, `cleanings:assign`, `cleanings:read`, `media:read`, `properties:read`, `settings:read`, `staff:read`, `tasks:assign`, `tasks:create`, `tasks:read` | new normal read scopes and new scopes marked for operators join it |\n| **Full access** (`full`) | every available scope, sensitive ones included — treat the key like an admin password | `boards:create_cards`, `boards:read`, `bookings:read`, `cleanings:assign`, `cleanings:read`, `media:read`, `properties:read`, `properties:read_address`, `settings:read`, `staff:read`, `staff:read_names`, `tasks:assign`, `tasks:create`, `tasks:read` | every scope added later joins it; the forbidden list never does |\n| **Custom** (`custom`) | exactly the scopes ticked | — | nothing joins it by itself |\n\n## What the API never does\n\nThese rights cannot be given to any key, **Full access** included.\n\n| Never granted | Why |\n| --- | --- |\n| `api_keys:manage` | A key that issues keys outlives its own revocation: one leak would become permanent. |\n| `staff:manage_privileged` | Credentials and roles of admins and managers: a key could make itself an admin or take over the owner's account. |\n| `staff:read_contacts` | E-mails and phone numbers of staff are personal data; the API identifies people by id. |\n| `guests:read_personal` | Guest names, contacts and messages are personal data; bookings are served without them. |\n| `access_codes:read` | Door, lockbox and keypad codes give physical access to a property. |\n| `integrations:read_secrets` | Secrets and tokens of Hostaway, webhooks and push devices are someone else's credentials. |\n| `hostaway:write` | Hostaway is the source of truth; the API only reads woom's copy of it. |\n| `data:destroy` | Irreversible deletion cannot be undone if a key leaks; v1 only cancels and archives. |\n| `security:write` | A key must not weaken the security settings that restrict it. |\n| `tenants:cross` | Each company sees only its own data; the company always comes from the key. |\n\nThe answers never carry guests' names, contacts or messages, booking\nprices, staff e-mails or phone numbers, door codes (a code written into a\nproperty's name or into what somebody reported is masked, and `name_masked` or\n`text_masked` says so), free-text notes, or\nlinks to media files.\n\n## Operations\n\n| Method | Path | Scope | What it does |\n| --- | --- | --- | --- |\n| GET | `/v1/me` | any working key | The key and its company |\n| GET | `/v1/properties` | `properties:read` | List properties |\n| GET | `/v1/properties/{id}` | `properties:read` | Get a property |\n| GET | `/v1/cleanings` | `cleanings:read` | List cleanings |\n| GET | `/v1/cleanings/{id}` | `cleanings:read` | Get a cleaning |\n| POST | `/v1/cleanings/{id}/assign` | `cleanings:assign` | Assign a cleaning |\n| GET | `/v1/cleanings/{id}/media` | `media:read` | List a cleaning's media |\n| GET | `/v1/tasks` | `tasks:read` | List tasks |\n| POST | `/v1/tasks` | `tasks:create` | Create a task |\n| GET | `/v1/tasks/{id}` | `tasks:read` | Get a task |\n| POST | `/v1/tasks/{id}/assign` | `tasks:assign` | Assign a task |\n| GET | `/v1/tasks/{id}/media` | `media:read` | List a task's media |\n| GET | `/v1/staff` | `staff:read` | List staff |\n| GET | `/v1/staff/{id}` | `staff:read` | Get a member of staff |\n| GET | `/v1/bookings` | `bookings:read` | List bookings |\n| GET | `/v1/bookings/{id}` | `bookings:read` | Get a booking |\n| GET | `/v1/settings` | `settings:read` | Get the company's settings |\n| GET | `/v1/boards` | `boards:read` | List boards |\n| GET | `/v1/boards/{id}/cards` | `boards:read` | List a board's cards |\n| POST | `/v1/board-cards` | `boards:create_cards` | Create a card on a board |\n\n## Errors\n\nErrors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem\ndetails, `Content-Type: application/problem+json`:\n\n```json\n{\n  \"type\": \"urn:woom:problem:insufficient-scope\",\n  \"title\": \"The key lacks the scope this operation needs\",\n  \"status\": 403,\n  \"code\": \"insufficient-scope\",\n  \"detail\": \"This operation needs cleanings:read\",\n  \"required_scope\": \"cleanings:read\",\n  \"request_id\": \"1b4e…\"\n}\n```\n\nSwitch on `code`. `reason` and `params` come with a refusal of woom's\nbusiness rules (`rejected`, `conflict`): `reason` is a stable key such as\n`serverErrors.taskAssigneeInvalid`. `errors` lists the fields of an\n`invalid-request`. Quote `request_id` when you write to us.\n\n| Status | `code` | When |\n| --- | --- | --- |\n| 400 | `invalid-request` | a parameter or field has the wrong form, or is unknown |\n| 400 | `invalid-cursor` | the cursor is damaged or belongs to other filters |\n| 400 | `key-in-url` | a key was sent in the URL |\n| 400 | `idempotency-key-required` | a POST without `Idempotency-Key` |\n| 401 | `missing-key`, `invalid-key`, `key-expired`, `key-revoked`, `key-suspended` | the key cannot be used |\n| 403 | `insufficient-scope` | the key lacks the scope named in `required_scope` |\n| 403 | `property-not-allowed` | the key is limited to other properties |\n| 404 | `not-found` | no such object in your company (or in the key's properties) |\n| 405 | `method-not-allowed` | see the `Allow` header |\n| 409 | `conflict` | the object's state does not allow it now (a closed cleaning, a resolved task) |\n| 413 | `payload-too-large` | the body is over 16 KB |\n| 415 | `unsupported-media-type` | a POST body that is not `application/json` |\n| 422 | `rejected` | a business rule refused it (`reason`, `params`) |\n| 422 | `idempotency-key-reused` | the same `Idempotency-Key` with another request |\n| 429 | `rate-limited` | slow down; see `Retry-After` |\n| 500 | `internal` | our fault; nothing about it is in the answer |\n\n## Rate limits\n\n120 requests a minute per key. Every answer says where you stand:\n\n```\nRateLimit-Policy: \"default\";q=120;w=60\nRateLimit: \"default\";r=117;t=42\nX-RateLimit-Limit: 120\nX-RateLimit-Remaining: 117\nX-RateLimit-Reset: 42\n```\n\n`r` is what is left, `t` the seconds until the window resets. Over the\nlimit: `429` with `Retry-After`. After 20 failed authentications from one\naddress in ten minutes, further failed attempts from it get `429` until the\nten minutes pass; a working key is never held up by its address.\n\n## Conventions\n\n- **Timestamps** are ISO 8601 in UTC with `Z`, to the second:\n  `2026-10-28T09:15:00Z`. Parameters that take a timestamp accept any zone.\n- **Days** (a cleaning's day, arrival, departure) are plain dates,\n  `YYYY-MM-DD`, in the property's own time zone (`timezone`). Hours of a\n  cleaning's window are `HH:MM`, local to the property.\n- **Lists** answer `{\"data\": [...], \"next_cursor\": \"…\"}`. Pass `next_cursor`\n  back as `cursor`, with the same filters, until it is `null`. `limit` is 1\n  to 200, 50 by default. The order is fixed per list and stated on it.\n- **Filters** that take several values take them comma-separated:\n  `status=assigned,accepted`. An unknown parameter is an error, not ignored.\n- **Idempotency.** Every POST needs `Idempotency-Key` (1 to 255 visible ASCII\n  characters; a UUID is ideal). The first answer is kept for 24 hours and\n  replayed, with `Idempotent-Replayed: true`, to a repeat with the same body;\n  the same key with another body is `422 idempotency-key-reused`. A request\n  that failed is not kept: fix it and send it again with the same key.\n- **Unknown fields and values.** New fields, operations and values of an\n  enumeration may appear in v1 at any time. Ignore what you do not know.\n\n## Versions and changes\n\nThe version is in the path: `/v1`. Within v1 changes only add — fields,\noperations, optional parameters, enumeration values, scopes. Anything that\nwould break a client (a field renamed or removed, a type or meaning changed,\na parameter made required) goes to `/v2`; v1 then lives on for at least\ntwelve months, and its answers carry `Deprecation` and `Sunset` headers\nwith the date and a `Link` to the migration notes.\n\n### Changelog\n\n- **1.1.0** (2026-11-26) — the managers' boards: `listBoards` and\n  `listBoardCards` to read (`boards:read`), and `createBoardCard` to add a\n  card to a board named by its id or its title (`boards:create_cards`).\n- **1.0.0** (2026-10-28) — the first version: properties, cleanings, tasks,\n  staff, bookings, media metadata and settings to read; creating a task and\n  assigning a task or a cleaning to write.\n"
+    "description": "The woom API gives your scripts, AI agents and integrations the same view of\nthe work that the woom panel has: properties, cleanings, tasks reported by\nthe team, staff, bookings and the photos and videos of a cleaning — and lets\nthem create tasks and assign people through the same rules the panel uses.\n\nEvery key belongs to one company and sees that company only. What a key may\ndo is chosen when it is made, scope by scope.\n\n**Words.** *Tasks* are what the team reports (a broken tap, missing towels).\n*Cleanings* are the jobs on a property: cleanings, inspections, mid-stay\ncleanings and the repair work done for a task (`type: maintenance`).\n*Boards* are the managers' own boards of *cards*, in columns of their own.\n\n## Quick start (5 minutes)\n\n1. An **admin** opens **Settings → API** in the woom panel, presses\n   **Create key**, keeps the **Read only** preset and copies the key. It is\n   shown once: keep it in a password manager or a secret store, never in code.\n2. Put it in your environment:\n\n   ```bash\n   export WOOM_API_KEY='woom_…'\n   export WOOM_API='https://<project-ref>.supabase.co/functions/v1/api'\n   ```\n\n3. Ask who you are:\n\n   ```bash\n   curl -s \"$WOOM_API/v1/me\" -H \"Authorization: Bearer $WOOM_API_KEY\"\n   ```\n\n   The answer names the key, its scopes and its company.\n4. List next week's cleanings:\n\n   ```bash\n   curl -s \"$WOOM_API/v1/cleanings?date_from=2026-11-02&date_to=2026-11-08\" \\\n     -H \"Authorization: Bearer $WOOM_API_KEY\"\n   ```\n\n5. With an **Operator** key, create a task for a technician. Every POST needs\n   an `Idempotency-Key`: repeat a request after a lost answer with the same\n   key and you get the first answer back, not a second task.\n\n   ```bash\n   curl -s -X POST \"$WOOM_API/v1/tasks\" \\\n     -H \"Authorization: Bearer $WOOM_API_KEY\" \\\n     -H \"Content-Type: application/json\" \\\n     -H \"Idempotency-Key: $(uuidgen)\" \\\n     -d '{\"title\": \"Dripping tap in the bathroom\", \"property_id\": 123456, \"priority\": \"high\"}'\n   ```\n\n## Authentication\n\nSend the key in the `Authorization` header, and only there:\n`Authorization: Bearer woom_…`. A key in the URL (`?key=`, `?api_key=`,\n`?access_token=`, `?token=`) is refused with `400 key-in-url` — URLs end up\nin logs. Keys are stored by woom only as a keyed hash; nobody, woom included,\ncan show a key again. Lost a key? Revoke it and make a new one.\n\nA key stops working when it is revoked, when it expires, and while the admin\nwho made it is no longer an active admin of the company (`key-suspended`; it\nworks again once she is). Writes are recorded in woom's journals in her name.\n\n## Scopes\n\nEach operation needs one scope; the table of operations below names it, and\nso does each operation's description. A scope is *normal* or *sensitive*:\nsensitive scopes carry personal data of staff or the addresses of\nproperties, are never part of the **Read only** or **Operator** presets, and\nare switched on by hand.\n\n| Scope | Group | Action | Level | Status | Used by |\n| --- | --- | --- | --- | --- | --- |\n| `properties:read` | properties | read | normal | available | `listProperties`, `getProperty` |\n| `properties:read_address` | properties | read | **sensitive** | available | `Property.address` |\n| `properties:write` | properties | write | **sensitive** | reserved | — |\n| `cleanings:read` | cleanings | read | normal | available | `listCleanings`, `getCleaning` |\n| `cleanings:assign` | cleanings | write | normal | available | `assignCleaning` |\n| `cleanings:create` | cleanings | write | normal | reserved | — |\n| `cleanings:update` | cleanings | write | normal | reserved | — |\n| `cleanings:cancel` | cleanings | write | normal | reserved | — |\n| `cleanings:read_steps` | cleanings | read | normal | reserved | — |\n| `tasks:read` | tasks | read | normal | available | `listTasks`, `getTask` |\n| `tasks:create` | tasks | write | normal | available | `createTask` |\n| `tasks:assign` | tasks | write | normal | available | `assignTask` |\n| `tasks:update` | tasks | write | normal | reserved | — |\n| `tasks:resolve` | tasks | write | normal | reserved | — |\n| `tasks:cancel` | tasks | write | normal | reserved | — |\n| `staff:read` | staff | read | normal | available | `listStaff`, `getStaffMember` |\n| `staff:read_names` | staff | read | **sensitive** | available | `TaskPerson.full_name`, `StaffMember.full_name` |\n| `staff:write` | staff | write | **sensitive** | reserved | — |\n| `bookings:read` | bookings | read | normal | available | `listBookings`, `getBooking` |\n| `bookings:read_prices` | bookings | read | **sensitive** | reserved | — |\n| `media:read` | media | read | normal | available | `listCleaningMedia`, `listTaskMedia` |\n| `media:download` | media | read | **sensitive** | reserved | — |\n| `settings:read` | settings | read | normal | available | `getSettings` |\n| `settings:write` | settings | write | **sensitive** | reserved | — |\n| `checklists:read` | checklists | read | normal | reserved | — |\n| `checklists:write` | checklists | write | **sensitive** | reserved | — |\n| `supplies:read` | supplies | read | normal | reserved | — |\n| `supplies:write` | supplies | write | normal | reserved | — |\n| `analytics:read` | analytics | read | normal | reserved | — |\n| `chat:read` | chat | read | **sensitive** | reserved | — |\n| `chat:write` | chat | write | **sensitive** | reserved | — |\n| `knowledge:read` | knowledge | read | **sensitive** | reserved | — |\n| `knowledge:write` | knowledge | write | **sensitive** | reserved | — |\n| `guest_signals:read` | guest_signals | read | **sensitive** | reserved | — |\n| `guest_signals:decide` | guest_signals | write | normal | reserved | — |\n| `boards:read` | boards | read | normal | available | `listBoards`, `listBoardCards` |\n| `boards:create_cards` | boards | write | normal | available | `createBoardCard` |\n| `quality:read` | quality | read | normal | available | `listCases`, `getCase`, `listCaseSources`, `listQualityThemes`, `listQualitySources` |\n| `quality:decide` | quality | write | normal | available | `decideCase`, `linkCaseTask`, `unlinkCaseTask`, `createCaseTask` |\n| `webhooks:manage` | webhooks | write | **sensitive** | reserved | — |\n\nReserved scopes are listed so that integrations can plan for them; a key\ncannot hold them until their operations exist.\n\n## Presets\n\nA key keeps its preset, not a list: the preset is worked out again at every\nrequest, so a scope added to the API later joins every preset whose rule it\nmeets.\n\n| Preset | Gives | Today | Scopes added later |\n| --- | --- | --- | --- |\n| **Read only** (`read_only`) | every *normal* scope that reads | `boards:read`, `bookings:read`, `cleanings:read`, `media:read`, `properties:read`, `quality:read`, `settings:read`, `staff:read`, `tasks:read` | a new normal read scope joins it; sensitive and writing scopes never do |\n| **Operator** (`operator`) | Read only, plus creating and assigning tasks and cleanings and adding cards to boards | `boards:create_cards`, `boards:read`, `bookings:read`, `cleanings:assign`, `cleanings:read`, `media:read`, `properties:read`, `quality:decide`, `quality:read`, `settings:read`, `staff:read`, `tasks:assign`, `tasks:create`, `tasks:read` | new normal read scopes and new scopes marked for operators join it |\n| **Full access** (`full`) | every available scope, sensitive ones included — treat the key like an admin password | `boards:create_cards`, `boards:read`, `bookings:read`, `cleanings:assign`, `cleanings:read`, `media:read`, `properties:read`, `properties:read_address`, `quality:decide`, `quality:read`, `settings:read`, `staff:read`, `staff:read_names`, `tasks:assign`, `tasks:create`, `tasks:read` | every scope added later joins it; the forbidden list never does |\n| **Custom** (`custom`) | exactly the scopes ticked | — | nothing joins it by itself |\n\n## What the API never does\n\nThese rights cannot be given to any key, **Full access** included.\n\n| Never granted | Why |\n| --- | --- |\n| `api_keys:manage` | A key that issues keys outlives its own revocation: one leak would become permanent. |\n| `staff:manage_privileged` | Credentials and roles of admins and managers: a key could make itself an admin or take over the owner's account. |\n| `staff:read_contacts` | E-mails and phone numbers of staff are personal data; the API identifies people by id. |\n| `guests:read_personal` | Guest names, contacts and messages are personal data; bookings are served without them. |\n| `access_codes:read` | Door, lockbox and keypad codes give physical access to a property. |\n| `integrations:read_secrets` | Secrets and tokens of Hostaway, webhooks and push devices are someone else's credentials. |\n| `hostaway:write` | Hostaway is the source of truth; the API only reads woom's copy of it. |\n| `data:destroy` | Irreversible deletion cannot be undone if a key leaks; v1 only cancels and archives. |\n| `security:write` | A key must not weaken the security settings that restrict it. |\n| `tenants:cross` | Each company sees only its own data; the company always comes from the key. |\n\nThe answers never carry guests' names, contacts or messages, booking\nprices, staff e-mails or phone numbers, door codes (a code written into a\nproperty's name or into what somebody reported is masked, and `name_masked` or\n`text_masked` says so), free-text notes, or\nlinks to media files.\n\n## Operations\n\n| Method | Path | Scope | What it does |\n| --- | --- | --- | --- |\n| GET | `/v1/me` | any working key | The key and its company |\n| GET | `/v1/properties` | `properties:read` | List properties |\n| GET | `/v1/properties/{id}` | `properties:read` | Get a property |\n| GET | `/v1/cleanings` | `cleanings:read` | List cleanings |\n| GET | `/v1/cleanings/{id}` | `cleanings:read` | Get a cleaning |\n| POST | `/v1/cleanings/{id}/assign` | `cleanings:assign` | Assign a cleaning |\n| GET | `/v1/cleanings/{id}/media` | `media:read` | List a cleaning's media |\n| GET | `/v1/tasks` | `tasks:read` | List tasks |\n| POST | `/v1/tasks` | `tasks:create` | Create a task |\n| GET | `/v1/tasks/{id}` | `tasks:read` | Get a task |\n| POST | `/v1/tasks/{id}/assign` | `tasks:assign` | Assign a task |\n| GET | `/v1/tasks/{id}/media` | `media:read` | List a task's media |\n| GET | `/v1/staff` | `staff:read` | List staff |\n| GET | `/v1/staff/{id}` | `staff:read` | Get a member of staff |\n| GET | `/v1/bookings` | `bookings:read` | List bookings |\n| GET | `/v1/bookings/{id}` | `bookings:read` | Get a booking |\n| GET | `/v1/settings` | `settings:read` | Get the company's settings |\n| GET | `/v1/boards` | `boards:read` | List boards |\n| GET | `/v1/boards/{id}/cards` | `boards:read` | List a board's cards |\n| POST | `/v1/board-cards` | `boards:create_cards` | Create a card on a board |\n| GET | `/v1/cases` | `quality:read` | List cases |\n| GET | `/v1/cases/{id}` | `quality:read` | Get a case |\n| GET | `/v1/cases/{id}/sources` | `quality:read` | List a case's sources |\n| GET | `/v1/quality/themes` | `quality:read` | List quality themes by property |\n| GET | `/v1/quality/sources` | `quality:read` | List a theme's sources |\n| POST | `/v1/cases/{id}/decide` | `quality:decide` | Decide on a case |\n| POST | `/v1/cases/{id}/link-task` | `quality:decide` | Link a task to a case |\n| POST | `/v1/cases/{id}/unlink-task` | `quality:decide` | Unlink a task from a case |\n| POST | `/v1/cases/{id}/tasks` | `quality:decide` | Create a task from a case |\n\n## Errors\n\nErrors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem\ndetails, `Content-Type: application/problem+json`:\n\n```json\n{\n  \"type\": \"urn:woom:problem:insufficient-scope\",\n  \"title\": \"The key lacks the scope this operation needs\",\n  \"status\": 403,\n  \"code\": \"insufficient-scope\",\n  \"detail\": \"This operation needs cleanings:read\",\n  \"required_scope\": \"cleanings:read\",\n  \"request_id\": \"1b4e…\"\n}\n```\n\nSwitch on `code`. `reason` and `params` come with a refusal of woom's\nbusiness rules (`rejected`, `conflict`): `reason` is a stable key such as\n`serverErrors.taskAssigneeInvalid`. `errors` lists the fields of an\n`invalid-request`. Quote `request_id` when you write to us.\n\n| Status | `code` | When |\n| --- | --- | --- |\n| 400 | `invalid-request` | a parameter or field has the wrong form, or is unknown |\n| 400 | `invalid-cursor` | the cursor is damaged or belongs to other filters |\n| 400 | `key-in-url` | a key was sent in the URL |\n| 400 | `idempotency-key-required` | a POST without `Idempotency-Key` |\n| 401 | `missing-key`, `invalid-key`, `key-expired`, `key-revoked`, `key-suspended` | the key cannot be used |\n| 403 | `insufficient-scope` | the key lacks the scope named in `required_scope` |\n| 403 | `property-not-allowed` | the key is limited to other properties |\n| 404 | `not-found` | no such object in your company (or in the key's properties) |\n| 405 | `method-not-allowed` | see the `Allow` header |\n| 409 | `conflict` | the object's state does not allow it now (a closed cleaning, a resolved task) |\n| 413 | `payload-too-large` | the body is over 16 KB |\n| 415 | `unsupported-media-type` | a POST body that is not `application/json` |\n| 422 | `rejected` | a business rule refused it (`reason`, `params`) |\n| 422 | `idempotency-key-reused` | the same `Idempotency-Key` with another request |\n| 429 | `rate-limited` | slow down; see `Retry-After` |\n| 500 | `internal` | our fault; nothing about it is in the answer |\n\n## Rate limits\n\n120 requests a minute per key. Every answer says where you stand:\n\n```\nRateLimit-Policy: \"default\";q=120;w=60\nRateLimit: \"default\";r=117;t=42\nX-RateLimit-Limit: 120\nX-RateLimit-Remaining: 117\nX-RateLimit-Reset: 42\n```\n\n`r` is what is left, `t` the seconds until the window resets. Over the\nlimit: `429` with `Retry-After`. After 20 failed authentications from one\naddress in ten minutes, further failed attempts from it get `429` until the\nten minutes pass; a working key is never held up by its address.\n\n## Conventions\n\n- **Timestamps** are ISO 8601 in UTC with `Z`, to the second:\n  `2026-10-28T09:15:00Z`. Parameters that take a timestamp accept any zone.\n- **Days** (a cleaning's day, arrival, departure) are plain dates,\n  `YYYY-MM-DD`, in the property's own time zone (`timezone`). Hours of a\n  cleaning's window are `HH:MM`, local to the property.\n- **Lists** answer `{\"data\": [...], \"next_cursor\": \"…\"}`. Pass `next_cursor`\n  back as `cursor`, with the same filters, until it is `null`. `limit` is 1\n  to 200, 50 by default. The order is fixed per list and stated on it.\n- **Filters** that take several values take them comma-separated:\n  `status=assigned,accepted`. An unknown parameter is an error, not ignored.\n- **Idempotency.** Every POST needs `Idempotency-Key` (1 to 255 visible ASCII\n  characters; a UUID is ideal). The first answer is kept for 24 hours and\n  replayed, with `Idempotent-Replayed: true`, to a repeat with the same body;\n  the same key with another body is `422 idempotency-key-reused`. A request\n  that failed is not kept: fix it and send it again with the same key.\n- **Unknown fields and values.** New fields, operations and values of an\n  enumeration may appear in v1 at any time. Ignore what you do not know.\n\n## Versions and changes\n\nThe version is in the path: `/v1`. Within v1 changes only add — fields,\noperations, optional parameters, enumeration values, scopes. Anything that\nwould break a client (a field renamed or removed, a type or meaning changed,\na parameter made required) goes to `/v2`; v1 then lives on for at least\ntwelve months, and its answers carry `Deprecation` and `Sunset` headers\nwith the date and a `Link` to the migration notes.\n\n### Changelog\n\n- **1.1.0** (2026-11-26) — the managers' boards: `listBoards` and\n  `listBoardCards` to read (`boards:read`), and `createBoardCard` to add a\n  card to a board named by its id or its title (`boards:create_cards`).\n- **1.0.0** (2026-10-28) — the first version: properties, cleanings, tasks,\n  staff, bookings, media metadata and settings to read; creating a task and\n  assigning a task or a cleaning to write.\n"
   },
   "servers": [
     {
@@ -66,6 +66,10 @@
     {
       "name": "Boards",
       "description": "The managers' own boards, their columns and cards."
+    },
+    {
+      "name": "Quality",
+      "description": "Property quality — cases, the themes of each property, and where each signal came from, as metadata."
     }
   ],
   "paths": {
@@ -2502,6 +2506,1199 @@
           }
         ]
       }
+    },
+    "/v1/cases": {
+      "get": {
+        "operationId": "listCases",
+        "tags": [
+          "Quality"
+        ],
+        "summary": "List cases",
+        "description": "**Scope:** `quality:read`\n\nThe cases of property quality: a house and a theme (or a catalogue category bound to no\ntheme), followed from its first signal until it is resolved. Oldest first (`opened_at`, then\n`id`). Without `state` or `include_closed`, the current open ones: `new`, `in_work`,\n`watching` (fixed; the system waits for days and stays without a new signal) and `returned`.\n`stuck=true` keeps those waiting too long; `stuck` says why. A key limited to some\nproperties reads the cases of their houses alone. People come as ids; nothing a guest\nwrote is ever answered.",
+        "x-woom-scope": "quality:read",
+        "parameters": [
+          {
+            "name": "property_id",
+            "in": "query",
+            "description": "A house, or one of its rooms (then its house's cases).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cleanliness",
+                "tech",
+                "checkin",
+                "comfort"
+              ]
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "One or more of `new`, `in_work`, `watching`, `resolved`, `returned`, `accepted`, `dismissed`.",
+            "schema": {
+              "type": "string",
+              "example": "returned"
+            }
+          },
+          {
+            "name": "stuck",
+            "in": "query",
+            "description": "Only the cases waiting too long (true), or only the others (false).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "theme",
+            "in": "query",
+            "description": "A theme code, as `listQualityThemes` names it.",
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "example": "wifi"
+            }
+          },
+          {
+            "name": "include_closed",
+            "in": "query",
+            "description": "Every case, resolved and decided ones and the earlier cases of a theme too.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of cases.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "next_cursor"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Case"
+                      }
+                    },
+                    "next_cursor": {
+                      "$ref": "#/components/schemas/NextCursor"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "quality:read"
+            ]
+          }
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "# Needs: quality:read\ncurl -s \"$WOOM_API/v1/cases?state=returned&theme=wifi\" \\\n  -H \"Authorization: Bearer $WOOM_API_KEY\""
+          },
+          {
+            "lang": "JavaScript",
+            "label": "JavaScript",
+            "source": "// Needs: quality:read\nconst response = await fetch(`${process.env.WOOM_API}/v1/cases?state=returned&theme=wifi`, {\n  headers: {\n    Authorization: `Bearer ${process.env.WOOM_API_KEY}`,\n  },\n});\nconst answer = await response.json();\nif (!response.ok) {\n  throw new Error(`${answer.code}: ${answer.title}`);\n}\nconsole.log(answer.data);"
+          },
+          {
+            "lang": "Python",
+            "label": "Python",
+            "source": "# Needs: quality:read\nimport os\nimport requests\n\nresponse = requests.get(\n    f\"{os.environ['WOOM_API']}/v1/cases?state=returned&theme=wifi\",\n    headers={\n        \"Authorization\": f\"Bearer {os.environ['WOOM_API_KEY']}\",\n    },\n    timeout=30,\n)\nanswer = response.json()\nif not response.ok:\n    raise RuntimeError(f\"{answer['code']}: {answer['title']}\")\nprint(answer[\"data\"])"
+          }
+        ]
+      }
+    },
+    "/v1/cases/{id}": {
+      "get": {
+        "operationId": "getCase",
+        "tags": [
+          "Quality"
+        ],
+        "summary": "Get a case",
+        "description": "**Scope:** `quality:read`\n\nA case with its journal (event kinds, times, ids and numbers, never words), its sources\n(what it holds: reviews, guests' messages, tasks, cleaners' comments, plan steps, as\nmetadata) and the plans of its house that hold a step of its theme.",
+        "x-woom-scope": "quality:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UuidId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The case.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CaseDetail"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "quality:read"
+            ]
+          }
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "# Needs: quality:read\ncurl -s \"$WOOM_API/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12\" \\\n  -H \"Authorization: Bearer $WOOM_API_KEY\""
+          },
+          {
+            "lang": "JavaScript",
+            "label": "JavaScript",
+            "source": "// Needs: quality:read\nconst response = await fetch(`${process.env.WOOM_API}/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12`, {\n  headers: {\n    Authorization: `Bearer ${process.env.WOOM_API_KEY}`,\n  },\n});\nconst answer = await response.json();\nif (!response.ok) {\n  throw new Error(`${answer.code}: ${answer.title}`);\n}\nconsole.log(answer.data);"
+          },
+          {
+            "lang": "Python",
+            "label": "Python",
+            "source": "# Needs: quality:read\nimport os\nimport requests\n\nresponse = requests.get(\n    f\"{os.environ['WOOM_API']}/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12\",\n    headers={\n        \"Authorization\": f\"Bearer {os.environ['WOOM_API_KEY']}\",\n    },\n    timeout=30,\n)\nanswer = response.json()\nif not response.ok:\n    raise RuntimeError(f\"{answer['code']}: {answer['title']}\")\nprint(answer[\"data\"])"
+          }
+        ]
+      }
+    },
+    "/v1/cases/{id}/sources": {
+      "get": {
+        "operationId": "listCaseSources",
+        "tags": [
+          "Quality"
+        ],
+        "summary": "List a case's sources",
+        "description": "**Scope:** `quality:read`\n\nWhat a case holds, the newest first: each source's kind, channel, day (a review keeps only\nits month, a guest's message its week), aspect scores, theme, urgency, what exactly (the\nreader's subject, the category, the room) and the ids of our own task, cleaning and plan\nstep. Never a guest's words, a title or a name. Every source at once, so `next_cursor` is\nalways null.",
+        "x-woom-scope": "quality:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UuidId"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "One or more of `review`, `message`, `task`, `comment`, `step`.",
+            "schema": {
+              "type": "string",
+              "example": "review"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "description": "One or more of `airbnb`, `booking`, `vrbo`, `direct`, `google`, `other`.",
+            "schema": {
+              "type": "string",
+              "example": "booking"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The case's sources.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "next_cursor"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/QualitySource"
+                      }
+                    },
+                    "next_cursor": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "quality:read"
+            ]
+          }
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "# Needs: quality:read\ncurl -s \"$WOOM_API/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12/sources?kind=review&channel=booking\" \\\n  -H \"Authorization: Bearer $WOOM_API_KEY\""
+          },
+          {
+            "lang": "JavaScript",
+            "label": "JavaScript",
+            "source": "// Needs: quality:read\nconst response = await fetch(`${process.env.WOOM_API}/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12/sources?kind=review&channel=booking`, {\n  headers: {\n    Authorization: `Bearer ${process.env.WOOM_API_KEY}`,\n  },\n});\nconst answer = await response.json();\nif (!response.ok) {\n  throw new Error(`${answer.code}: ${answer.title}`);\n}\nconsole.log(answer.data);"
+          },
+          {
+            "lang": "Python",
+            "label": "Python",
+            "source": "# Needs: quality:read\nimport os\nimport requests\n\nresponse = requests.get(\n    f\"{os.environ['WOOM_API']}/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12/sources?kind=review&channel=booking\",\n    headers={\n        \"Authorization\": f\"Bearer {os.environ['WOOM_API_KEY']}\",\n    },\n    timeout=30,\n)\nanswer = response.json()\nif not response.ok:\n    raise RuntimeError(f\"{answer['code']}: {answer['title']}\")\nprint(answer[\"data\"])"
+          }
+        ]
+      }
+    },
+    "/v1/quality/themes": {
+      "get": {
+        "operationId": "listQualityThemes",
+        "tags": [
+          "Quality"
+        ],
+        "summary": "List quality themes by property",
+        "description": "**Scope:** `quality:read`\n\nThe themes said of the properties in 12 months, the most said first, each with its houses:\nsignals of 90 days and of 12 months by kind, the last signal, the reviews' scores of the\ntheme's aspects (how many bad, how many top), the current case and the priority. The\npriority is a sum anyone can recount: a critical task or category of the theme in 90 days, or an\nopen critical case, 4 (else an urgent signal 2), each signal of 90 days 1 (at most 10), each return of the case 2,\na share of bad scores above the portfolio's (on at least 3 rated reviews) 3, a stuck case 3;\n`priority.parts` gives each part. One theme by `theme`; one house by `property_id` (that\nhouse's quality, theme by theme). Every theme at once, so `next_cursor` is always null.",
+        "x-woom-scope": "quality:read",
+        "parameters": [
+          {
+            "name": "theme",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "example": "wifi"
+            }
+          },
+          {
+            "name": "property_id",
+            "in": "query",
+            "description": "A house, or one of its rooms (then its house).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The themes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "next_cursor"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/QualityTheme"
+                      }
+                    },
+                    "next_cursor": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "quality:read"
+            ]
+          }
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "# Needs: quality:read\ncurl -s \"$WOOM_API/v1/quality/themes?theme=wifi\" \\\n  -H \"Authorization: Bearer $WOOM_API_KEY\""
+          },
+          {
+            "lang": "JavaScript",
+            "label": "JavaScript",
+            "source": "// Needs: quality:read\nconst response = await fetch(`${process.env.WOOM_API}/v1/quality/themes?theme=wifi`, {\n  headers: {\n    Authorization: `Bearer ${process.env.WOOM_API_KEY}`,\n  },\n});\nconst answer = await response.json();\nif (!response.ok) {\n  throw new Error(`${answer.code}: ${answer.title}`);\n}\nconsole.log(answer.data);"
+          },
+          {
+            "lang": "Python",
+            "label": "Python",
+            "source": "# Needs: quality:read\nimport os\nimport requests\n\nresponse = requests.get(\n    f\"{os.environ['WOOM_API']}/v1/quality/themes?theme=wifi\",\n    headers={\n        \"Authorization\": f\"Bearer {os.environ['WOOM_API_KEY']}\",\n    },\n    timeout=30,\n)\nanswer = response.json()\nif not response.ok:\n    raise RuntimeError(f\"{answer['code']}: {answer['title']}\")\nprint(answer[\"data\"])"
+          }
+        ]
+      }
+    },
+    "/v1/quality/sources": {
+      "get": {
+        "operationId": "listQualitySources",
+        "tags": [
+          "Quality"
+        ],
+        "summary": "List a theme's sources",
+        "description": "**Scope:** `quality:read`\n\nThe sources of a theme, at every house or at one by `property_id`, in a window (12 months\nunless `window` says otherwise), the newest first: the ones `listQualityThemes` counts. The\nsame rows as a case's sources, without the link. A key limited to some properties reads\ntheir houses alone.",
+        "x-woom-scope": "quality:read",
+        "parameters": [
+          {
+            "name": "theme",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 40,
+              "example": "tv"
+            }
+          },
+          {
+            "name": "property_id",
+            "in": "query",
+            "description": "A house, or one of its rooms (then its house).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "14d",
+                "1m",
+                "3m",
+                "6m",
+                "12m"
+              ],
+              "default": "12m"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "One or more of `review`, `message`, `task`, `comment`.",
+            "schema": {
+              "type": "string",
+              "example": "review"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "description": "One or more of `airbnb`, `booking`, `vrbo`, `direct`, `google`, `other`.",
+            "schema": {
+              "type": "string",
+              "example": "airbnb"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of sources.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "next_cursor"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/QualitySource"
+                      }
+                    },
+                    "next_cursor": {
+                      "$ref": "#/components/schemas/NextCursor"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "quality:read"
+            ]
+          }
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "# Needs: quality:read\ncurl -s \"$WOOM_API/v1/quality/sources?theme=tv&kind=review&channel=airbnb\" \\\n  -H \"Authorization: Bearer $WOOM_API_KEY\""
+          },
+          {
+            "lang": "JavaScript",
+            "label": "JavaScript",
+            "source": "// Needs: quality:read\nconst response = await fetch(`${process.env.WOOM_API}/v1/quality/sources?theme=tv&kind=review&channel=airbnb`, {\n  headers: {\n    Authorization: `Bearer ${process.env.WOOM_API_KEY}`,\n  },\n});\nconst answer = await response.json();\nif (!response.ok) {\n  throw new Error(`${answer.code}: ${answer.title}`);\n}\nconsole.log(answer.data);"
+          },
+          {
+            "lang": "Python",
+            "label": "Python",
+            "source": "# Needs: quality:read\nimport os\nimport requests\n\nresponse = requests.get(\n    f\"{os.environ['WOOM_API']}/v1/quality/sources?theme=tv&kind=review&channel=airbnb\",\n    headers={\n        \"Authorization\": f\"Bearer {os.environ['WOOM_API_KEY']}\",\n    },\n    timeout=30,\n)\nanswer = response.json()\nif not response.ok:\n    raise RuntimeError(f\"{answer['code']}: {answer['title']}\")\nprint(answer[\"data\"])"
+          }
+        ]
+      }
+    },
+    "/v1/cases/{id}/decide": {
+      "post": {
+        "operationId": "decideCase",
+        "tags": [
+          "Quality"
+        ],
+        "summary": "Decide on a case",
+        "description": "**Scope:** `quality:decide`\n\nThe office's decision on a case, as the panel takes it, in the name of the admin who made\nthe key: `accept` without a fix (a `reason` of acceptance and a `review_on` day after\ntoday), `dismiss` (a `reason` of dismissal), `reopen` (back into work; it counts as a\nreturn) or `extend` the watch of a case on watch by `days` (1 to 60). A case whose state\ndoes not take the decision now is `409 conflict`; a missing reason or a bad day is\n`422 rejected`.",
+        "x-woom-scope": "quality:decide",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UuidId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideCaseRequest"
+              },
+              "example": {
+                "action": "accept",
+                "reason": "planned_later",
+                "review_on": "2027-01-15"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The case as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CaseDetail"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "quality:decide"
+            ]
+          }
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "# Needs: quality:decide\ncurl -s -X POST \"$WOOM_API/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12/decide\" \\\n  -H \"Authorization: Bearer $WOOM_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Idempotency-Key: $(uuidgen)\" \\\n  -d '{\"action\":\"accept\",\"reason\":\"planned_later\",\"review_on\":\"2027-01-15\"}'"
+          },
+          {
+            "lang": "JavaScript",
+            "label": "JavaScript",
+            "source": "// Needs: quality:decide\nconst response = await fetch(`${process.env.WOOM_API}/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12/decide`, {\n  method: 'POST',\n  headers: {\n    Authorization: `Bearer ${process.env.WOOM_API_KEY}`,\n    'Content-Type': 'application/json',\n    'Idempotency-Key': crypto.randomUUID(),\n  },\n  body: JSON.stringify({\n    \"action\": \"accept\",\n    \"reason\": \"planned_later\",\n    \"review_on\": \"2027-01-15\"\n  }),\n});\nconst answer = await response.json();\nif (!response.ok) {\n  throw new Error(`${answer.code}: ${answer.title}`);\n}\nconsole.log(answer.data);"
+          },
+          {
+            "lang": "Python",
+            "label": "Python",
+            "source": "# Needs: quality:decide\nimport os\nimport uuid\nimport requests\n\nresponse = requests.post(\n    f\"{os.environ['WOOM_API']}/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12/decide\",\n    headers={\n        \"Authorization\": f\"Bearer {os.environ['WOOM_API_KEY']}\",\n        \"Idempotency-Key\": str(uuid.uuid4()),\n    },\n    json={\n        \"action\": \"accept\",\n        \"reason\": \"planned_later\",\n        \"review_on\": \"2027-01-15\",\n    },\n    timeout=30,\n)\nanswer = response.json()\nif not response.ok:\n    raise RuntimeError(f\"{answer['code']}: {answer['title']}\")\nprint(answer[\"data\"])"
+          }
+        ]
+      }
+    },
+    "/v1/cases/{id}/link-task": {
+      "post": {
+        "operationId": "linkCaseTask",
+        "tags": [
+          "Quality"
+        ],
+        "summary": "Link a task to a case",
+        "description": "**Scope:** `quality:decide`\n\nLinks a task of the case's house to the case by hand, in the name of the admin who made the\nkey; the task leaves any other case that held it. A link made by hand stands: the night\nnever changes it. A task of another house is `422 rejected`.",
+        "x-woom-scope": "quality:decide",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UuidId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseTaskRequest"
+              },
+              "example": {
+                "task_id": "6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The case as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CaseDetail"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "quality:decide"
+            ]
+          }
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "# Needs: quality:decide\ncurl -s -X POST \"$WOOM_API/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12/link-task\" \\\n  -H \"Authorization: Bearer $WOOM_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Idempotency-Key: $(uuidgen)\" \\\n  -d '{\"task_id\":\"6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12\"}'"
+          },
+          {
+            "lang": "JavaScript",
+            "label": "JavaScript",
+            "source": "// Needs: quality:decide\nconst response = await fetch(`${process.env.WOOM_API}/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12/link-task`, {\n  method: 'POST',\n  headers: {\n    Authorization: `Bearer ${process.env.WOOM_API_KEY}`,\n    'Content-Type': 'application/json',\n    'Idempotency-Key': crypto.randomUUID(),\n  },\n  body: JSON.stringify({\n    \"task_id\": \"6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12\"\n  }),\n});\nconst answer = await response.json();\nif (!response.ok) {\n  throw new Error(`${answer.code}: ${answer.title}`);\n}\nconsole.log(answer.data);"
+          },
+          {
+            "lang": "Python",
+            "label": "Python",
+            "source": "# Needs: quality:decide\nimport os\nimport uuid\nimport requests\n\nresponse = requests.post(\n    f\"{os.environ['WOOM_API']}/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12/link-task\",\n    headers={\n        \"Authorization\": f\"Bearer {os.environ['WOOM_API_KEY']}\",\n        \"Idempotency-Key\": str(uuid.uuid4()),\n    },\n    json={\n        \"task_id\": \"6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12\",\n    },\n    timeout=30,\n)\nanswer = response.json()\nif not response.ok:\n    raise RuntimeError(f\"{answer['code']}: {answer['title']}\")\nprint(answer[\"data\"])"
+          }
+        ]
+      }
+    },
+    "/v1/cases/{id}/unlink-task": {
+      "post": {
+        "operationId": "unlinkCaseTask",
+        "tags": [
+          "Quality"
+        ],
+        "summary": "Unlink a task from a case",
+        "description": "**Scope:** `quality:decide`\n\nTakes a task out of a case by hand, in the name of the admin who made the key: the night\nnever links it back. A second unlink changes nothing.",
+        "x-woom-scope": "quality:decide",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UuidId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseTaskRequest"
+              },
+              "example": {
+                "task_id": "6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The case as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CaseDetail"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "quality:decide"
+            ]
+          }
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "# Needs: quality:decide\ncurl -s -X POST \"$WOOM_API/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12/unlink-task\" \\\n  -H \"Authorization: Bearer $WOOM_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Idempotency-Key: $(uuidgen)\" \\\n  -d '{\"task_id\":\"6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12\"}'"
+          },
+          {
+            "lang": "JavaScript",
+            "label": "JavaScript",
+            "source": "// Needs: quality:decide\nconst response = await fetch(`${process.env.WOOM_API}/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12/unlink-task`, {\n  method: 'POST',\n  headers: {\n    Authorization: `Bearer ${process.env.WOOM_API_KEY}`,\n    'Content-Type': 'application/json',\n    'Idempotency-Key': crypto.randomUUID(),\n  },\n  body: JSON.stringify({\n    \"task_id\": \"6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12\"\n  }),\n});\nconst answer = await response.json();\nif (!response.ok) {\n  throw new Error(`${answer.code}: ${answer.title}`);\n}\nconsole.log(answer.data);"
+          },
+          {
+            "lang": "Python",
+            "label": "Python",
+            "source": "# Needs: quality:decide\nimport os\nimport uuid\nimport requests\n\nresponse = requests.post(\n    f\"{os.environ['WOOM_API']}/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12/unlink-task\",\n    headers={\n        \"Authorization\": f\"Bearer {os.environ['WOOM_API_KEY']}\",\n        \"Idempotency-Key\": str(uuid.uuid4()),\n    },\n    json={\n        \"task_id\": \"6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12\",\n    },\n    timeout=30,\n)\nanswer = response.json()\nif not response.ok:\n    raise RuntimeError(f\"{answer['code']}: {answer['title']}\")\nprint(answer[\"data\"])"
+          }
+        ]
+      }
+    },
+    "/v1/cases/{id}/tasks": {
+      "post": {
+        "operationId": "createCaseTask",
+        "tags": [
+          "Quality"
+        ],
+        "summary": "Create a task from a case",
+        "description": "**Scope:** `quality:decide`\n\nMakes a task from a case, the way the panel does, in the name of the admin who made the key:\non the case's house, with the case's category unless `category_id` names another, the case's\ntheme set by hand, and linked to the case by hand. When a category applies, the category names\nthe task and sets its urgency (as in the panel): `title` and `priority` are then not used. Needs\n`tasks:create` besides `quality:decide`. A case that is no longer the current one of its theme\nis `409 conflict`.",
+        "x-woom-scope": "quality:decide",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UuidId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCaseTaskRequest"
+              },
+              "example": {
+                "title": "Check the router in the living room",
+                "priority": "high",
+                "due_on": "2026-12-02"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new task's id and the case.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CaseTaskCreated"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "quality:decide"
+            ]
+          }
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "# Needs: quality:decide\ncurl -s -X POST \"$WOOM_API/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12/tasks\" \\\n  -H \"Authorization: Bearer $WOOM_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -H \"Idempotency-Key: $(uuidgen)\" \\\n  -d '{\"title\":\"Check the router in the living room\",\"priority\":\"high\",\"due_on\":\"2026-12-02\"}'"
+          },
+          {
+            "lang": "JavaScript",
+            "label": "JavaScript",
+            "source": "// Needs: quality:decide\nconst response = await fetch(`${process.env.WOOM_API}/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12/tasks`, {\n  method: 'POST',\n  headers: {\n    Authorization: `Bearer ${process.env.WOOM_API_KEY}`,\n    'Content-Type': 'application/json',\n    'Idempotency-Key': crypto.randomUUID(),\n  },\n  body: JSON.stringify({\n    \"title\": \"Check the router in the living room\",\n    \"priority\": \"high\",\n    \"due_on\": \"2026-12-02\"\n  }),\n});\nconst answer = await response.json();\nif (!response.ok) {\n  throw new Error(`${answer.code}: ${answer.title}`);\n}\nconsole.log(answer.data);"
+          },
+          {
+            "lang": "Python",
+            "label": "Python",
+            "source": "# Needs: quality:decide\nimport os\nimport uuid\nimport requests\n\nresponse = requests.post(\n    f\"{os.environ['WOOM_API']}/v1/cases/6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12/tasks\",\n    headers={\n        \"Authorization\": f\"Bearer {os.environ['WOOM_API_KEY']}\",\n        \"Idempotency-Key\": str(uuid.uuid4()),\n    },\n    json={\n        \"title\": \"Check the router in the living room\",\n        \"priority\": \"high\",\n        \"due_on\": \"2026-12-02\",\n    },\n    timeout=30,\n)\nanswer = response.json()\nif not response.ok:\n    raise RuntimeError(f\"{answer['code']}: {answer['title']}\")\nprint(answer[\"data\"])"
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -4365,6 +5562,1530 @@
               "minLength": 1,
               "maxLength": 500
             }
+          }
+        }
+      },
+      "SignalDay": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "on",
+          "precision"
+        ],
+        "description": "A day as exactly as it is kept — a review keeps only its month, a guest's message its week for 90 days.",
+        "properties": {
+          "on": {
+            "$ref": "#/components/schemas/Day"
+          },
+          "precision": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "description": "`on` is the day, the Monday of the week, or the first of the month."
+          }
+        }
+      },
+      "CaseStuck": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "additionalProperties": false,
+        "required": [
+          "reason",
+          "level",
+          "since",
+          "hours",
+          "returns",
+          "review_on"
+        ],
+        "description": "Why a case waits too long; null when it does not.",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "overdue",
+              "no_action",
+              "no_movement",
+              "long_watch",
+              "returns",
+              "review_due"
+            ],
+            "description": "Nobody took it (no_action), no movement of its work (no_movement), its task's day has passed (overdue), its watch has gone long (long_watch), it came back twice or more (returns), its review day has come (review_due)."
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "high",
+              "normal",
+              "low"
+            ]
+          },
+          "since": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "hours": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The hours it may wait at its level."
+          },
+          "returns": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "review_on": {
+            "$ref": "#/components/schemas/NullableDay"
+          }
+        }
+      },
+      "Case": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "property_id",
+          "theme",
+          "category_id",
+          "area",
+          "state",
+          "is_current",
+          "severity",
+          "critical",
+          "opened_at",
+          "opened_by_rule",
+          "first_signal",
+          "last_signal",
+          "signals",
+          "signals_by_kind",
+          "work",
+          "open_work",
+          "first_action_at",
+          "fixed_at",
+          "fix_evidence",
+          "watch_until",
+          "watch_days",
+          "watch_stays_needed",
+          "watch_stays_seen",
+          "watch_extended",
+          "resolved_at",
+          "resolved_note",
+          "returns",
+          "last_returned_at",
+          "decision_reason",
+          "decided_at",
+          "decided_by",
+          "review_on",
+          "stuck",
+          "backfill",
+          "created_at",
+          "updated_at"
+        ],
+        "description": "A case: a house and a theme (or a catalogue category bound to no theme) and what became of it.\n`new` — signals, nobody at work on it; `in_work` — a linked task has a person; `watching` —\nfixed, waiting until `watch_until` and `watch_stays_needed` stays without a new signal;\n`resolved`; `returned` — a new signal while watched or within 90 days of resolved;\n`accepted` without a fix and `dismissed` are the office's decisions.\n",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "property_id": {
+            "type": "integer",
+            "description": "The house (a listing that is no room)."
+          },
+          "theme": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The theme code; null for a case of a catalogue category."
+          },
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "area": {
+            "type": "string",
+            "enum": [
+              "cleanliness",
+              "tech",
+              "checkin",
+              "comfort"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "new",
+              "in_work",
+              "watching",
+              "resolved",
+              "returned",
+              "accepted",
+              "dismissed"
+            ]
+          },
+          "is_current": {
+            "type": "boolean",
+            "description": "The case new signals of its theme join; an earlier one is history."
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ]
+          },
+          "critical": {
+            "type": "boolean"
+          },
+          "opened_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "opened_by_rule": {
+            "type": "string",
+            "enum": [
+              "task",
+              "chat",
+              "review",
+              "repeat",
+              "area",
+              "clean_scores"
+            ],
+            "description": "What opened it: a staff task, an urgent guest's message, an urgent review, a second signal in 90 days, a theme of the house's area, two bad cleanliness scores in 30 days."
+          },
+          "first_signal": {
+            "$ref": "#/components/schemas/SignalDay"
+          },
+          "last_signal": {
+            "$ref": "#/components/schemas/SignalDay"
+          },
+          "signals": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "signals_by_kind": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "review",
+              "score",
+              "message",
+              "task",
+              "comment"
+            ],
+            "description": "Signals by source; `score` is a review counted by a bad score of the case's aspects alone.",
+            "properties": {
+              "review": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "message": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "task": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "comment": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "work": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Tasks and plan steps linked as work."
+          },
+          "open_work": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first_action_at": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "fixed_at": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "fix_evidence": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "confirmed",
+              "no_photo",
+              "office_only",
+              null
+            ],
+            "description": "With photos of the work, without, or closed by the office with nobody else."
+          },
+          "watch_until": {
+            "$ref": "#/components/schemas/NullableDay"
+          },
+          "watch_days": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "watch_stays_needed": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "watch_stays_seen": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "watch_extended": {
+            "type": "boolean"
+          },
+          "resolved_at": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "resolved_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ok",
+              "few_stays",
+              "manual",
+              null
+            ],
+            "description": "few_stays: the 60 days passed with fewer stays than asked."
+          },
+          "returns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_returned_at": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "decision_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "outside_control",
+              "planned_later",
+              "property_feature",
+              "settled_with_guest",
+              "false_signal",
+              "not_this_property",
+              "duplicate",
+              "not_quality",
+              "automation_wrong",
+              null
+            ]
+          },
+          "decided_at": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "decided_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "review_on": {
+            "$ref": "#/components/schemas/NullableDay"
+          },
+          "stuck": {
+            "$ref": "#/components/schemas/CaseStuck"
+          },
+          "backfill": {
+            "type": "boolean",
+            "description": "Found by the first load from the history, not live."
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        }
+      },
+      "CaseEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "at",
+          "actor_id",
+          "backfill",
+          "params"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "opened",
+              "signal",
+              "returned",
+              "work_linked",
+              "work_unlinked",
+              "work_assigned",
+              "work_cancelled",
+              "fixed",
+              "watch_started",
+              "stay_passed",
+              "watch_extended",
+              "resolved",
+              "accepted",
+              "dismissed",
+              "reopened",
+              "state_set"
+            ]
+          },
+          "at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "actor_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "backfill": {
+            "type": "boolean"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Codes, numbers and the ids of our own records, by the event's kind; never words, never a guest's review or the day of a stay.",
+            "properties": {
+              "rule": {
+                "type": "string",
+                "description": "opened: the rule that opened the case."
+              },
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "review",
+                  "score",
+                  "message",
+                  "comment",
+                  "task",
+                  "step"
+                ],
+                "description": "signal, returned: what came in."
+              },
+              "problem_id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The task the event is about."
+              },
+              "plan_step_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "to_case": {
+                "type": "string",
+                "format": "uuid",
+                "description": "work_linked: the case a task was moved to."
+              },
+              "by": {
+                "type": "string",
+                "enum": [
+                  "hand",
+                  "key",
+                  "stays"
+                ],
+                "description": "Who or what did it: the office, a decision key, the stays counted."
+              },
+              "from": {
+                "type": "string",
+                "description": "The state before."
+              },
+              "to": {
+                "type": "string",
+                "description": "The state after."
+              },
+              "reason": {
+                "type": "string",
+                "description": "The office's reason, a code."
+              },
+              "review_on": {
+                "$ref": "#/components/schemas/Day"
+              },
+              "evidence": {
+                "type": "string",
+                "enum": [
+                  "confirmed",
+                  "no_photo",
+                  "office_only"
+                ]
+              },
+              "photos": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "closed_how": {
+                "type": "string"
+              },
+              "days": {
+                "type": "integer"
+              },
+              "stays": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "until": {
+                "$ref": "#/components/schemas/Day"
+              },
+              "doubled": {
+                "type": "boolean",
+                "description": "The watch doubled: the fix has no photo."
+              },
+              "after_return": {
+                "type": "boolean"
+              },
+              "seen": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Stays passed since the fix."
+              },
+              "needed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "returns": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "note": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "few_stays"
+                ],
+                "description": "resolved: how the watch ended."
+              }
+            }
+          }
+        }
+      },
+      "QualitySource": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "by_score",
+          "property_id",
+          "room_id",
+          "channel",
+          "on",
+          "precision",
+          "theme",
+          "severity",
+          "critical",
+          "rating",
+          "aspects",
+          "subject",
+          "finding_kind",
+          "category_id",
+          "task_id",
+          "task_status",
+          "cleaning_id",
+          "plan_id",
+          "plan_step_id",
+          "step_kind",
+          "link"
+        ],
+        "description": "Where a signal or a piece of work came from, as metadata. Never a guest's words, a title or a name.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable for this source."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "review",
+              "message",
+              "task",
+              "comment",
+              "step"
+            ],
+            "description": "A guest's review, a guest's message, a task of ours, a cleaner's comment, a plan step."
+          },
+          "by_score": {
+            "type": "boolean",
+            "description": "A review counted by a bad score of the case's aspects, not by a label."
+          },
+          "property_id": {
+            "type": "integer",
+            "description": "The house."
+          },
+          "room_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "channel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "airbnb",
+              "booking",
+              "vrbo",
+              "direct",
+              "google",
+              "other",
+              null
+            ]
+          },
+          "on": {
+            "$ref": "#/components/schemas/Day"
+          },
+          "precision": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "description": "A review keeps only its month."
+          },
+          "theme": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "severity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "low",
+              "normal",
+              "high",
+              null
+            ]
+          },
+          "critical": {
+            "type": "boolean"
+          },
+          "rating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "A review's overall rating."
+          },
+          "aspects": {
+            "type": "object",
+            "description": "A review's scores of the theme's aspects, 2 to 10."
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What exactly, as the reader of the review or chat named it (furniture, internet_tv, …)."
+          },
+          "finding_kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "task_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Our task: the source itself, or the one made of a guest's signal."
+          },
+          "task_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "open",
+              "assigned",
+              "in_progress",
+              "resolved",
+              "cancelled",
+              null
+            ]
+          },
+          "cleaning_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The cleaning a comment was written in."
+          },
+          "plan_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "plan_step_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "step_kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "repair",
+              "inspection",
+              "purchase",
+              "decision",
+              null
+            ]
+          },
+          "link": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "excluded",
+              "caused_return",
+              "is_signal",
+              "is_work"
+            ],
+            "description": "A case's source only — how it is linked.",
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "manual"
+                ],
+                "description": "By the rules, or by the office (which the night never changes)."
+              },
+              "excluded": {
+                "type": "boolean",
+                "description": "Taken out by the office."
+              },
+              "caused_return": {
+                "type": "boolean"
+              },
+              "is_signal": {
+                "type": "boolean"
+              },
+              "is_work": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "CasePlanStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "assignee_id",
+          "due_on",
+          "launched_at",
+          "decided_at",
+          "task_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "repair",
+              "inspection",
+              "purchase",
+              "decision"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "Door codes masked (••••)."
+          },
+          "assignee_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "due_on": {
+            "$ref": "#/components/schemas/NullableDay"
+          },
+          "launched_at": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "decided_at": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "task_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The task a launched repair step made or leans on."
+          }
+        }
+      },
+      "CasePlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "status",
+          "launched_at",
+          "created_at",
+          "steps"
+        ],
+        "description": "A plan of the house, with its steps of the case's theme.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "Door codes masked (••••)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "launched",
+              "cancelled"
+            ]
+          },
+          "launched_at": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CasePlanStep"
+            }
+          }
+        }
+      },
+      "CaseDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "property_id",
+          "theme",
+          "category_id",
+          "area",
+          "state",
+          "is_current",
+          "severity",
+          "critical",
+          "opened_at",
+          "opened_by_rule",
+          "first_signal",
+          "last_signal",
+          "signals",
+          "signals_by_kind",
+          "work",
+          "open_work",
+          "first_action_at",
+          "fixed_at",
+          "fix_evidence",
+          "watch_until",
+          "watch_days",
+          "watch_stays_needed",
+          "watch_stays_seen",
+          "watch_extended",
+          "resolved_at",
+          "resolved_note",
+          "returns",
+          "last_returned_at",
+          "decision_reason",
+          "decided_at",
+          "decided_by",
+          "review_on",
+          "stuck",
+          "backfill",
+          "created_at",
+          "updated_at",
+          "events",
+          "sources",
+          "plans"
+        ],
+        "description": "A case with its journal, its sources and the plans of its house that hold a step of its theme.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "property_id": {
+            "type": "integer",
+            "description": "The house (a listing that is no room)."
+          },
+          "theme": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The theme code; null for a case of a catalogue category."
+          },
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "area": {
+            "type": "string",
+            "enum": [
+              "cleanliness",
+              "tech",
+              "checkin",
+              "comfort"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "new",
+              "in_work",
+              "watching",
+              "resolved",
+              "returned",
+              "accepted",
+              "dismissed"
+            ]
+          },
+          "is_current": {
+            "type": "boolean",
+            "description": "The case new signals of its theme join; an earlier one is history."
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ]
+          },
+          "critical": {
+            "type": "boolean"
+          },
+          "opened_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "opened_by_rule": {
+            "type": "string",
+            "enum": [
+              "task",
+              "chat",
+              "review",
+              "repeat",
+              "area",
+              "clean_scores"
+            ],
+            "description": "What opened it: a staff task, an urgent guest's message, an urgent review, a second signal in 90 days, a theme of the house's area, two bad cleanliness scores in 30 days."
+          },
+          "first_signal": {
+            "$ref": "#/components/schemas/SignalDay"
+          },
+          "last_signal": {
+            "$ref": "#/components/schemas/SignalDay"
+          },
+          "signals": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "signals_by_kind": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "review",
+              "score",
+              "message",
+              "task",
+              "comment"
+            ],
+            "description": "Signals by source; `score` is a review counted by a bad score of the case's aspects alone.",
+            "properties": {
+              "review": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "message": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "task": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "comment": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "work": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Tasks and plan steps linked as work."
+          },
+          "open_work": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first_action_at": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "fixed_at": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "fix_evidence": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "confirmed",
+              "no_photo",
+              "office_only",
+              null
+            ],
+            "description": "With photos of the work, without, or closed by the office with nobody else."
+          },
+          "watch_until": {
+            "$ref": "#/components/schemas/NullableDay"
+          },
+          "watch_days": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "watch_stays_needed": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "watch_stays_seen": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "watch_extended": {
+            "type": "boolean"
+          },
+          "resolved_at": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "resolved_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ok",
+              "few_stays",
+              "manual",
+              null
+            ],
+            "description": "few_stays: the 60 days passed with fewer stays than asked."
+          },
+          "returns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_returned_at": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "decision_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "outside_control",
+              "planned_later",
+              "property_feature",
+              "settled_with_guest",
+              "false_signal",
+              "not_this_property",
+              "duplicate",
+              "not_quality",
+              "automation_wrong",
+              null
+            ]
+          },
+          "decided_at": {
+            "$ref": "#/components/schemas/NullableTimestamp"
+          },
+          "decided_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "review_on": {
+            "$ref": "#/components/schemas/NullableDay"
+          },
+          "stuck": {
+            "$ref": "#/components/schemas/CaseStuck"
+          },
+          "backfill": {
+            "type": "boolean",
+            "description": "Found by the first load from the history, not live."
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseEvent"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QualitySource"
+            }
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CasePlan"
+            }
+          }
+        }
+      },
+      "QualityThemePlace": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "property_id",
+          "signals_90",
+          "signals_12m",
+          "signals_by_kind",
+          "last_signal",
+          "rated",
+          "bad",
+          "top",
+          "bad_share",
+          "top_share",
+          "scores_below_portfolio",
+          "case",
+          "critical",
+          "high",
+          "priority"
+        ],
+        "properties": {
+          "property_id": {
+            "type": "integer",
+            "description": "The house."
+          },
+          "signals_90": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "signals_12m": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "signals_by_kind": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "review",
+              "message",
+              "task",
+              "comment"
+            ],
+            "properties": {
+              "review": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "message": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "task": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "comment": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "last_signal": {
+            "$ref": "#/components/schemas/SignalDay"
+          },
+          "rated": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Reviews of 12 months that scored the theme's aspects."
+          },
+          "bad": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Of them, with a bad score (Airbnb 3★ and less, Booking 5 and less)."
+          },
+          "top": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Of them, with the top score in every such aspect."
+          },
+          "bad_share": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "top_share": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "scores_below_portfolio": {
+            "type": "boolean",
+            "description": "Its share of bad scores is above the portfolio's, on at least 3 rated reviews."
+          },
+          "case": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "state",
+              "returns",
+              "critical",
+              "stuck"
+            ],
+            "description": "The theme's current case at the house.",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "new",
+                  "in_work",
+                  "watching",
+                  "resolved",
+                  "returned",
+                  "accepted",
+                  "dismissed"
+                ]
+              },
+              "returns": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "critical": {
+                "type": "boolean"
+              },
+              "stuck": {
+                "type": "boolean"
+              }
+            }
+          },
+          "critical": {
+            "type": "boolean"
+          },
+          "high": {
+            "type": "boolean"
+          },
+          "priority": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "score",
+              "parts"
+            ],
+            "properties": {
+              "score": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "parts": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "critical",
+                  "signals",
+                  "returns",
+                  "scores",
+                  "stuck"
+                ],
+                "properties": {
+                  "critical": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "signals": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "returns": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "scores": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "stuck": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "QualityTheme": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "theme",
+          "area",
+          "signals_90",
+          "signals_12m",
+          "places"
+        ],
+        "properties": {
+          "theme": {
+            "type": "string"
+          },
+          "area": {
+            "type": "string",
+            "enum": [
+              "cleanliness",
+              "tech",
+              "checkin",
+              "comfort"
+            ]
+          },
+          "signals_90": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "signals_12m": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "places": {
+            "type": "array",
+            "description": "Its houses, the highest priority first.",
+            "items": {
+              "$ref": "#/components/schemas/QualityThemePlace"
+            }
+          }
+        }
+      },
+      "DecideCaseRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "dismiss",
+              "reopen",
+              "extend"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "outside_control",
+              "planned_later",
+              "property_feature",
+              "settled_with_guest",
+              "false_signal",
+              "not_this_property",
+              "duplicate",
+              "not_quality",
+              null
+            ],
+            "description": "To accept: outside_control, planned_later, property_feature, settled_with_guest. To dismiss: false_signal, not_this_property, duplicate, not_quality."
+          },
+          "review_on": {
+            "$ref": "#/components/schemas/NullableDay"
+          },
+          "days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 60,
+            "description": "To extend: days added to the watch."
+          }
+        }
+      },
+      "CaseTaskRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CreateCaseTaskRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "When a category applies (the case's, or the one named), the category names the task and this title is not used."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "low",
+              "normal",
+              "high",
+              "critical",
+              null
+            ],
+            "description": "When a category applies, its own urgency is used and this one is not."
+          },
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The case's category unless another is named. A category sets the task's name and urgency."
+          },
+          "due_on": {
+            "$ref": "#/components/schemas/NullableDay"
+          }
+        }
+      },
+      "CaseTaskCreated": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "case"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "case": {
+            "$ref": "#/components/schemas/CaseDetail"
           }
         }
       }

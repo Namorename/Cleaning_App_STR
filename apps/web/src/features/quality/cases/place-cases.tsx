@@ -5,15 +5,18 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Hint } from '@/components/hint';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Badge } from '@/components/ui/badge';
-import { formatShortDay, todayIso } from '@/lib/format-date';
+import { todayIso } from '@/lib/format-date';
 import { useLanguage } from '@/lib/use-language';
 import { cn } from '@/lib/utils';
 
 import { StateChip } from '../chips';
+import { HintedLink } from '../theme-links';
 
-import { CaseStateChip, StuckBadge } from './case-parts';
+import { CaseFacts } from './case-facts';
+import { AreaChip, CaseStateChip, FewDataBadge, StuckBadge } from './case-parts';
 import { caseName, caseNextLine } from './case-words';
 import { isOpenCase, type CaseRow } from './schema';
 import { usePlaceCases } from './use-cases';
@@ -68,13 +71,14 @@ export function ThemeCaseLead({ theme, state, cases, since }: ThemeCaseLeadProps
   const found = caseOfTheme(cases, theme);
   if (found !== undefined) {
     return (
-      <Link
+      <HintedLink
         href={caseHref(found.id)}
+        hint={t(`panel.quality.cases.stateHint.${found.state}`)}
         aria-label={`${t(`panel.quality.cases.state.${found.state}`)} · ${t('panel.quality.cases.labels.open')}`}
         className="rounded-full focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <CaseStateChip state={found.state} />
-      </Link>
+      </HintedLink>
     );
   }
   if (TAKEN_OVER.has(state)) {
@@ -86,40 +90,43 @@ export function ThemeCaseLead({ theme, state, cases, since }: ThemeCaseLeadProps
   return <StateChip state={state} />;
 }
 
-function CaseItem({ row }: { row: CaseRow }) {
+/**
+ * A case of the list with nothing to open (owner, 2026-11-29): its state, name and what it waits for,
+ * then what exactly, when, how many signals and from what, and the work — who, when, closed or not,
+ * with photos or not.
+ */
+export function CaseItem({ row, showPlace = false }: { row: CaseRow; showPlace?: boolean }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const today = todayIso();
   return (
     <li
       className={cn(
-        'flex min-w-0 flex-col gap-1 rounded-lg border p-3 text-sm',
+        'flex min-w-0 flex-col gap-2 rounded-lg border p-3 text-sm',
         row.stuck !== null && 'border-tone-critical-border',
       )}
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <CaseStateChip state={row.state} />
+        <CaseStateChip state={row.state} hinted />
         <h3 className="font-medium break-words">
           <Link href={caseHref(row.id)} className="underline-offset-2 hover:underline">
             {caseName(row, t, language)}
           </Link>
         </h3>
         <StuckBadge row={row} />
+        <FewDataBadge row={row} />
         {row.critical ? (
           <Badge tone="critical">{t('panel.quality.cases.labels.critical')}</Badge>
         ) : null}
+        {row.returns > 0 ? (
+          <Badge tone="overdue">
+            {t('panel.quality.cases.labels.returns', { count: row.returns })}
+          </Badge>
+        ) : null}
+        <AreaChip area={row.area} />
       </div>
-      <p className="text-xs text-muted-foreground">
-        {[
-          t(`panel.quality.cases.area.${row.area}`),
-          t('panel.quality.cases.labels.firstSignal', {
-            date: formatShortDay(row.first_signal_on, language),
-          }),
-          t('panel.quality.cases.labels.signals', { count: row.signals }),
-          t('panel.quality.cases.labels.returns', { count: row.returns }),
-        ].join(' · ')}
-      </p>
-      <p className="text-xs">{caseNextLine(row, t, language, today)}</p>
+      <p>{caseNextLine(row, t, language, today)}</p>
+      <CaseFacts row={row} showPlace={showPlace} className="text-xs" />
     </li>
   );
 }
@@ -160,6 +167,10 @@ export function PlaceCases({ placeId }: { placeId: number }) {
               {t(`panel.quality.cases.filter.${option}`)}
             </button>
           ))}
+          <Hint
+            text={t('panel.quality.cases.filterHint')}
+            label={t('panel.quality.cases.filter.label')}
+          />
         </div>
       </div>
       <p className="text-sm text-muted-foreground">{t('panel.quality.cases.hint')}</p>

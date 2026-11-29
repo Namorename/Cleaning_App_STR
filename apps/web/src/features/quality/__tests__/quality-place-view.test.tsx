@@ -100,7 +100,11 @@ describe('QualityPlaceView: the head of the card', () => {
     openCard();
 
     // The window, and the filter of the cases (2026-11-28): reading only — a case is decided on its page.
-    const pressable = screen.getAllByRole('button').map((button) => button.textContent);
+    // Hints (the dotted words and the «?») explain and write nothing.
+    const pressable = screen
+      .getAllByRole('button')
+      .filter((button) => !button.classList.contains('cursor-help'))
+      .map((button) => button.textContent);
     expect(pressable).toEqual([
       '14 дней',
       '1 месяц',
@@ -137,7 +141,11 @@ describe('QualityPlaceView: a theme', () => {
     const block = important();
     expect(within(block).getByRole('heading', { name: 'Wi-Fi' })).toBeInTheDocument();
     expect(within(block).getByText('Вернулось')).toBeInTheDocument();
-    expect(within(block).getByText('16 жалоб · 2 находки')).toBeInTheDocument();
+    expect(
+      within(block).getByText(
+        (_, element) => element?.tagName === 'P' && element.textContent === '16 жалоб · 2 находки',
+      ),
+    ).toBeInTheDocument();
     expect(within(block).getByText('21 на 100 заездов (16 из 76)')).toBeInTheDocument();
     expect(within(block).getByText('Растёт')).toBeInTheDocument();
     expect(within(block).getByText('Работа закрыта 01.10')).toBeInTheDocument();

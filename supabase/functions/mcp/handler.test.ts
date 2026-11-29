@@ -27,6 +27,8 @@ const ALL_SCOPES = [
   "cleanings:read",
   "media:read",
   "properties:read",
+  "quality:decide",
+  "quality:read",
   "settings:read",
   "staff:read",
   "tasks:assign",
@@ -228,9 +230,13 @@ Deno.test("tools/list shows a key only the tools its scopes allow", async () => 
 
   assertEquals(few, ["get_me", "list_properties", "get_property", "list_cleanings", "get_cleaning"]);
   assertEquals(all, CATALOG.tools.map((tool) => tool.name));
-  assertEquals(all.length, 20);
+  assertEquals(all.length, 29);
   assert(all.includes("create_task") && all.includes("assign_cleaning"));
   assert(all.includes("list_boards") && all.includes("list_board_cards") && all.includes("create_board_card"));
+  // Property quality (owner, 2026-11-29): five reads, four of the office's decisions.
+  assert(["list_cases", "get_case", "list_case_sources", "list_quality_themes", "list_quality_sources"]
+    .every((tool) => all.includes(tool)));
+  assert(["decide_case", "link_case_task", "unlink_case_task", "create_case_task"].every((tool) => all.includes(tool)));
 });
 
 Deno.test("a read is marked read-only and a write says what it changes", async () => {

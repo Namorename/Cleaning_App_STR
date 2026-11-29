@@ -15,7 +15,7 @@ import {
   themeOf,
 } from './fixtures';
 
-const ALL: OverviewFilters = { city: null, onlyNew: false };
+const ALL: OverviewFilters = { city: null, show: 'all' };
 
 /** Five flats of one city, 100 stays in each window. */
 const FIVE_FLATS = [1, 2, 3, 4, 5].map((id) => placeOf({ id, name: `Flat ${id}` }));
@@ -779,10 +779,75 @@ describe('overviewOf: the table', () => {
     ]);
   });
 
-  test('«only new» keeps the places with a new theme', () => {
-    const view = overviewOf(overviewOfRows(places, themes), { ...ALL, onlyNew: true });
+  test('before the cases, «Показать» reads the themes: open is new, in work or returned', () => {
+    const rows = places.length;
+    const show = (value: OverviewFilters['show']) =>
+      overviewOf(overviewOfRows(places, themes), { ...ALL, show: value }).rows.map(
+        (row) => row.place.name,
+      );
 
-    expect(view.rows.map((row) => row.place.name)).toEqual(['New flat']);
+    expect(show('all')).toHaveLength(rows);
+    expect(show('open')).toEqual(['Returned flat', 'New flat', 'Busy flat']);
+    expect(show('returned')).toEqual(['Returned flat']);
+    expect(show('stuck')).toEqual([]);
+  });
+
+  test('with the cases started, «Показать» and the tiles read the current cases', () => {
+    const cases = {
+      since: '2026-11-28',
+      cases: [
+        {
+          id: 'a',
+          property_id: 1,
+          theme: 'wifi',
+          category_id: null,
+          state: 'watching',
+          returns: 0,
+          critical: false,
+          stuck: false,
+        },
+        {
+          id: 'b',
+          property_id: 2,
+          theme: 'wifi',
+          category_id: null,
+          state: 'returned',
+          returns: 2,
+          critical: false,
+          stuck: true,
+        },
+        {
+          id: 'c',
+          property_id: 3,
+          theme: 'wifi',
+          category_id: null,
+          state: 'resolved',
+          returns: 0,
+          critical: false,
+          stuck: false,
+        },
+      ],
+    };
+    const view = (value: OverviewFilters['show']) =>
+      overviewOf(overviewOfRows(places, themes), { ...ALL, show: value }, cases);
+
+    expect(view('open').rows.map((row) => row.place.name)).toEqual(['Busy flat', 'Quiet flat']);
+    expect(view('returned').rows.map((row) => row.place.name)).toEqual(['Busy flat']);
+    expect(view('stuck').rows.map((row) => row.place.name)).toEqual(['Busy flat']);
+    expect(view('all').tiles.cases).toEqual({
+      open: 2,
+      returned: 1,
+      stuck: 1,
+      openPlaces: 2,
+      returnedPlaces: 1,
+      stuckPlaces: 1,
+    });
+  });
+
+  test('a company that has not started the cases keeps the themes’ tiles', () => {
+    const view = overviewOf(overviewOfRows(places, themes), ALL, { since: null, cases: [] });
+
+    expect(view.tiles.cases).toBeNull();
   });
 
   test('shows at most three themes of a place, the most important first', () => {

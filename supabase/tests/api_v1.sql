@@ -244,11 +244,11 @@ select pg_temp.check('making a key is journalled with what it was made with',
 
 select pg_temp.check('read only: every ordinary read scope',
   (select array_to_string(public.api_effective_scopes('read_only', '{}'), ',')),
-  'boards:read,bookings:read,cleanings:read,media:read,properties:read,settings:read,staff:read,tasks:read');
+  'boards:read,bookings:read,cleanings:read,media:read,properties:read,quality:read,settings:read,staff:read,tasks:read');
 
-select pg_temp.check('operator: reading, creating and assigning tasks and cleanings, adding board cards',
+select pg_temp.check('operator: reading, creating and assigning tasks and cleanings, adding board cards, deciding on cases',
   (select array_to_string(public.api_effective_scopes('operator', '{}'), ',')),
-  'boards:create_cards,boards:read,bookings:read,cleanings:assign,cleanings:read,media:read,properties:read,settings:read,staff:read,tasks:assign,tasks:create,tasks:read');
+  'boards:create_cards,boards:read,bookings:read,cleanings:assign,cleanings:read,media:read,properties:read,quality:decide,quality:read,settings:read,staff:read,tasks:assign,tasks:create,tasks:read');
 
 select pg_temp.check('full: every exposed scope, the sensitive ones included',
   (select array_to_string(public.api_effective_scopes('full', '{}'), ',')),
@@ -805,7 +805,11 @@ select pg_temp.check('service_role may call exactly the gate, the log, the opera
      'api_v1_list_cleaning_media', 'api_v1_list_cleanings', 'api_v1_list_properties', 'api_v1_list_staff',
      'api_v1_list_task_media', 'api_v1_list_tasks',
      -- The managers' boards (20261126140000).
-     'api_v1_list_boards', 'api_v1_list_board_cards', 'api_v1_create_board_card']) n));
+     'api_v1_list_boards', 'api_v1_list_board_cards', 'api_v1_create_board_card',
+     -- Property quality (20261129120000).
+     'api_v1_list_cases', 'api_v1_get_case', 'api_v1_list_case_sources', 'api_v1_list_quality_themes',
+     'api_v1_list_quality_sources', 'api_v1_decide_case', 'api_v1_link_case_task', 'api_v1_unlink_case_task',
+     'api_v1_create_case_task']) n));
 
 select pg_temp.check('neither client role may call an operation or the gate',
   (select count(*)::int from pg_proc p, unnest(array['anon', 'authenticated']) r

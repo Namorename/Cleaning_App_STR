@@ -1,5 +1,4 @@
 {
-  "_comment": "Expected shapes of docs/rollout/property_cases_shape.sql (docs/rollout/property-cases-1128.md). before = the cloud at 20261126160000 (read 2026-11-29); after_links = after the push of 20261128120000; after = after the push of 20261128130000 (a throwaway database built from the files, 2026-11-29; the local stand reads the same).",
   "before": {
     "head": "20261126160000",
     "purge": "b052eb13",
@@ -8,6 +7,8 @@
     "types": "",
     "triggers": "",
     "cron": "",
+    "sources": "",
+    "scopes": "",
     "hosts_column": false
   },
   "after_links": {
@@ -18,6 +19,8 @@
     "types": "review_cleaning_link_kind",
     "triggers": "guest_signals.guest_signals_link_cleaning",
     "cron": "",
+    "sources": "",
+    "scopes": "",
     "hosts_column": false
   },
   "after": {
@@ -28,6 +31,20 @@
     "types": "property_case_area,property_case_event_kind,property_case_reason,property_case_state,review_cleaning_link_kind",
     "triggers": "guest_signals.guest_signals_link_cleaning,problem_themes.problem_themes_property_case,problems.problems_property_case,resolution_plan_steps.resolution_plan_steps_property_case,tasks.tasks_property_case",
     "cron": "refresh-property-cases 55 6 * * *",
+    "sources": "",
+    "scopes": "",
+    "hosts_column": true
+  },
+  "after_sources": {
+    "head": "20261129120000",
+    "purge": "0128e9f1",
+    "functions": "decide_property_case 37dea528 true authenticated; guest_signals_link_cleaning a068a594 true -; link_property_case_problem b95e8a13 true authenticated; link_review_cleaning bfdf1a16 true -; property_case_area 7357e255 false authenticated; property_case_area_aspects df1a81ed false authenticated; property_case_day ab908c49 false authenticated; property_case_detail 5f9e499c true authenticated; property_case_event ae80be89 true -; property_case_guard 95ae65bd true -; property_case_level d6cf9d4e true -; property_case_on_problem 42dfecbb true -; property_case_on_step d3093500 true -; property_case_problem_key 78379454 true -; property_case_refresh bb26d86c true -; property_case_row cbfca135 true -; property_case_rules d074b992 false authenticated; property_case_same_item d5075bb8 true -; property_case_signal_days c6625a72 true -; property_case_source_rows bbdc0894 true -; property_case_stays 0776c5f6 true -; property_case_stuck d559ed5d true -; property_case_take db243e3d true -; property_case_units 2b175f96 true -; property_case_watch_plan 116d5b42 false authenticated; property_case_work 894f065f true -; property_cases_of_place 92404309 true authenticated; property_cases_overview ad1f6c60 true authenticated; property_cases_problem_trigger d2ea9edb true -; property_cases_problems_trigger 2062b07a true -; property_cases_start df6334cc true -; property_cases_steps_trigger 82e38e5b true -; property_cases_sweep 7c8da387 true -; property_cases_tasks_trigger 03890049 true -; refresh_review_cleaning_links 23a98693 true -; review_score_is_bad c3ca419a false authenticated",
+    "tables": "property_case_events true authenticated:SELECT 1; property_case_links true authenticated:SELECT 1; property_cases true authenticated:SELECT 1; review_cleaning_links true authenticated:SELECT 1",
+    "types": "property_case_area,property_case_event_kind,property_case_reason,property_case_state,review_cleaning_link_kind",
+    "triggers": "guest_signals.guest_signals_link_cleaning,problem_themes.problem_themes_property_case,problems.problems_property_case,resolution_plan_steps.resolution_plan_steps_property_case,tasks.tasks_property_case",
+    "cron": "refresh-property-cases 55 6 * * *",
+    "sources": "api_quality_case_detail_json 0f15be75 true -; api_quality_case_json d9da7de9 true -; api_quality_case_of 20788ce4 true -; api_quality_event_params 22600d2e false -; api_quality_place_json 5e8cde59 false -; api_quality_source_json 11b85611 false -; api_quality_theme_check 3ebb7783 false -; api_v1_create_case_task ce4f2b4d true -; api_v1_decide_case 72857642 true -; api_v1_get_case 5554985f true -; api_v1_link_case_task 078117d4 true -; api_v1_list_case_sources 6706b743 true -; api_v1_list_cases 1983879c true -; api_v1_list_quality_sources 89a63235 true -; api_v1_list_quality_themes 2d0fae5f true -; api_v1_unlink_case_task bf765aa4 true -; create_property_case_task c925aef3 true authenticated; quality_area_scores 4cb6d01a true -; quality_priority_weights 70591ef8 false -; quality_review_aspects ef1b4e11 false -; quality_source_finding 4096427d true -; quality_source_lift a82bb6cb false -; quality_source_review_json 629b2f0b true -; quality_source_task_json c4e62baf true -; quality_theme_board 25ab6d97 true -; quality_theme_places d7b0e1ff true authenticated; quality_theme_priority 736ab333 false -; quality_theme_source_rows 821a6560 true -; quality_theme_sources ee89970e true authenticated; review_score_is_top 6a1bfe23 false -",
+    "scopes": "quality:decide write true,quality:read read false",
     "hosts_column": true
   }
 }

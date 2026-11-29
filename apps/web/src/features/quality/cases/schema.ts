@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { signalDaySchema, sourceSchema, sourceTaskSchema } from '../sources/schema';
+
 /**
  * The cases of «Качество объектов» as the panel reads them (property_cases_of_place,
  * property_case_detail; supabase/migrations/20261128130000_property_cases.sql, docs/property-cases.md).
@@ -95,6 +97,34 @@ export const caseRowSchema = z.object({
   open_work: z.number(),
   stuck: stuckSchema,
   backfill: z.boolean(),
+  // What the owner asked to see without opening a case (20261129120000).
+  place_name: z.string().nullable().optional(),
+  first_signal: signalDaySchema.nullable().optional(),
+  last_signal: signalDaySchema.nullable().optional(),
+  by_kind: z
+    .object({
+      review: z.number(),
+      score: z.number(),
+      message: z.number(),
+      task: z.number(),
+      comment: z.number(),
+    })
+    .optional(),
+  work_items: z.array(sourceTaskSchema).default([]),
+  plan_steps: z.number().optional(),
+  detail: z
+    .object({
+      subjects: z.array(z.string()),
+      categories: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          name_i18n: z.record(z.string(), z.string()).nullable(),
+        }),
+      ),
+      rooms: z.array(z.object({ id: z.number(), name: z.string() })),
+    })
+    .optional(),
 });
 export type CaseRow = z.infer<typeof caseRowSchema>;
 
@@ -188,6 +218,28 @@ export const caseLinkSchema = z.object({
 });
 export type CaseLink = z.infer<typeof caseLinkSchema>;
 
+/** A plan of the house with its steps of the case's theme (property_case_detail.plans). */
+const casePlanSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: z.enum(['draft', 'launched', 'cancelled']),
+  created_at: z.string(),
+  launched_at: z.string().nullable(),
+  steps: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.string(),
+      title: z.string(),
+      title_i18n: z.record(z.string(), z.string()).nullable(),
+      assignee_name: z.string().nullable(),
+      due_on: day.nullable(),
+      launched_at: z.string().nullable(),
+      decided_at: z.string().nullable(),
+      task: z.object({ id: z.string(), status: z.string() }).nullable(),
+    }),
+  ),
+});
+
 export const caseDetailSchema = caseRowSchema.extend({
   place_name: z.string().nullable(),
   base_watch: z.object({ days: z.number(), stays: z.number() }),
@@ -196,8 +248,13 @@ export const caseDetailSchema = caseRowSchema.extend({
   linkable: z.array(
     z.object({ id: z.string(), title: z.string(), status: z.string(), created_at: z.string() }),
   ),
+  sources: z.array(sourceSchema).default([]),
+  plans: z.array(casePlanSchema).default([]),
+  /** Answered by create_property_case_task: the task it made. */
+  created_task_id: z.string().optional(),
 });
 export type CaseDetail = z.infer<typeof caseDetailSchema>;
+export type CasePlan = z.infer<typeof casePlanSchema>;
 
 /** What the office does to a case (decide_property_case). */
 export type CaseAction = 'accept' | 'dismiss' | 'reopen' | 'extend' | 'resolve' | 'note';

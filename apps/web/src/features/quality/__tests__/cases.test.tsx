@@ -12,18 +12,21 @@ import {
   type CaseRow,
   type PlaceCases,
 } from '../cases/schema';
+import type { CaseTaskDraft } from '../sources/api';
 
 const state: {
   place: { data?: PlaceCases; isError: boolean; error: unknown };
   detail: { data?: CaseDetail | null; isError: boolean; error: unknown };
   decided: CaseDecision[];
   linked: { problemId: string; link: boolean }[];
+  created: CaseTaskDraft[];
   decideError: unknown;
 } = {
   place: { isError: false, error: null },
   detail: { isError: false, error: null },
   decided: [],
   linked: [],
+  created: [],
   decideError: null,
 };
 
@@ -44,6 +47,19 @@ vi.mock('../cases/use-cases', () => ({
     isError: false,
     error: null,
   }),
+  useCreateCaseTask: () => ({
+    mutate: (draft: CaseTaskDraft) => state.created.push(draft),
+    isPending: false,
+    isError: false,
+    error: null,
+  }),
+}));
+vi.mock('@/features/guest-signals/text-from-pms', () => ({
+  TextFromPms: ({ signalId }: { signalId: string }) => (
+    <button type="button" data-signal={signalId}>
+      Показать текст из Hostaway
+    </button>
+  ),
 }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -100,6 +116,53 @@ function rowOf(over: Partial<CaseRow> = {}): CaseRow {
   });
 }
 
+const TASK = {
+  id: 'p0000000-0000-4000-8000-000000000001',
+  title: 'Нет горячей воды',
+  status: 'resolved',
+  source: 'staff',
+  created_at: '2026-11-14T20:19:00Z',
+  resolved_at: '2026-11-15T08:40:00Z',
+  closed_how: 'worker',
+  priority: 'high',
+  critical: true,
+  due_on: null,
+  archived: false,
+  category_id: null,
+  category_name: null,
+  category_name_i18n: null,
+  room_id: null,
+  room_name: null,
+  reported_by_name: 'Горничная 01',
+  done_by_name: 'Техник 02',
+  assignee_name: 'Техник 02',
+  photos: 3,
+};
+
+const TASK_SOURCE = {
+  id: 'l:10',
+  kind: 'task',
+  by_score: false,
+  property_id: 7,
+  property_name: 'Old Town flat',
+  on: '2026-11-14',
+  precision: 'day',
+  theme: 'hot_water',
+  severity: 'high',
+  critical: true,
+  is_signal: true,
+  is_work: true,
+  link: {
+    id: 10,
+    source: 'auto',
+    excluded: false,
+    caused_return: false,
+    linked_at: '2026-11-14T20:19:00Z',
+    linked_by_name: null,
+  },
+  task: TASK,
+};
+
 function detailOf(over: Partial<CaseDetail> = {}): CaseDetail {
   return caseDetailSchema.parse({
     ...rowOf({
@@ -114,6 +177,17 @@ function detailOf(over: Partial<CaseDetail> = {}): CaseDetail {
     }),
     place_name: 'Old Town flat',
     base_watch: { days: 7, stays: 2 },
+    first_signal: { on: '2026-11-01', precision: 'month' },
+    last_signal: { on: '2026-11-14', precision: 'day' },
+    by_kind: { review: 1, score: 0, message: 0, task: 1, comment: 0 },
+    detail: {
+      subjects: ['hot_water'],
+      categories: [{ id: 'k1', name: 'Бойлер', name_i18n: null }],
+      rooms: [{ id: 71, name: 'Комната 1' }],
+    },
+    work_items: [TASK],
+    sources: [TASK_SOURCE],
+    plans: [],
     events: [
       {
         id: 1,
@@ -210,6 +284,7 @@ beforeEach(() => {
   state.detail = { isError: false, error: null };
   state.decided = [];
   state.linked = [];
+  state.created = [];
 });
 
 describe('the words of a case', () => {
@@ -222,7 +297,7 @@ describe('the words of a case', () => {
       fixed_at: '2026-11-19T10:00:00Z',
     });
     expect(caseNextLine(row, t, 'ru', TODAY)).toBe(
-      'Решится 03.12, если не будет новых сигналов и пройдут ещё заезды: 2 (прошло 1 из 3)',
+      'На проверке · решится 03.12, если не будет новых сигналов и пройдут ещё заезды: 2 (прошло 1 из 3)',
     );
   });
 
@@ -236,7 +311,7 @@ describe('the words of a case', () => {
       watch_extended: true,
     });
     expect(caseNextLine(row, t, 'ru', TODAY)).toBe(
-      'Срок проверки прошёл, а заездов мало: 1 из 3. Ждём до 09.01',
+      'На проверке · срок прошёл, а заездов мало: 1 из 3 · ждём до 09.01',
     );
   });
 
@@ -249,8 +324,62 @@ describe('the words of a case', () => {
       fixed_at: '2026-11-19T10:00:00Z',
     });
     expect(caseNextLine(row, t, 'ru', TODAY)).toBe(
-      'Решится 03.12, если не будет новых сигналов · заездов уже достаточно (17, нужно 3)',
+      'На проверке · решится 03.12, если не будет новых сигналов · заездов уже достаточно (прошло 17, нужно 3)',
     );
+  });
+
+  test('a new case says nobody took it, with its signals and the first as exactly as it is kept', () => {
+    expect(caseNextLine(rowOf({ state: 'new', signals: 2 }), t, 'ru', TODAY)).toBe(
+      'Новый · никто не взял · 2 сигнала · первый: 20.11',
+    );
+    // A review keeps its month: the line never counts days from the 1st of it.
+    expect(
+      caseNextLine(
+        rowOf({ state: 'new', signals: 1, first_signal: { on: '2026-11-01', precision: 'month' } }),
+        t,
+        'ru',
+        TODAY,
+      ),
+    ).toMatch(/^Новый · никто не взял · 1 сигнал · первый: ноябрь/);
+  });
+
+  test('a case in work names the one who holds an open task, never a cancelled one', () => {
+    const row = rowOf({
+      state: 'in_work',
+      first_action_at: '2026-11-14T10:00:00Z',
+      work_items: [
+        {
+          ...TASK,
+          id: 'p2',
+          status: 'open',
+          assignee_name: null,
+          resolved_at: null,
+          done_by_name: null,
+        },
+        {
+          ...TASK,
+          id: 'p1',
+          status: 'cancelled',
+          assignee_name: 'Anna',
+          resolved_at: null,
+          done_by_name: null,
+        },
+      ],
+    });
+    expect(caseNextLine(row, t, 'ru', TODAY)).toBe('В работе с 14.11');
+  });
+
+  test('a returned case names its return; a case in work names who holds it', () => {
+    expect(caseNextLine(rowOf({ state: 'returned', returns: 2 }), t, 'ru', TODAY)).toBe(
+      'Вернулся · возврат 2 · никто не взял',
+    );
+    const inWork = rowOf({
+      state: 'in_work',
+      first_action_at: '2026-11-14T10:00:00Z',
+      work_items: [{ ...TASK, status: 'assigned', resolved_at: null, done_by_name: null }],
+    });
+    expect(caseNextLine(inWork, t, 'ru', TODAY)).toBe('В работе · Техник 02 · с 14.11');
+    expect(caseNextLine({ ...inWork, work_items: [] }, t, 'ru', TODAY)).toBe('В работе с 14.11');
   });
 
   test('a resolved case says whether it held the first time', () => {
@@ -354,10 +483,13 @@ describe('the cases of a place', () => {
     render(<PlaceCasesBlock placeId={7} />);
     const block = screen.getByRole('region', { name: 'Случаи' });
     expect(within(block).getAllByRole('listitem')).toHaveLength(2);
-    expect(within(block).getByText('Горячая вода')).toBeInTheDocument();
+    expect(within(block).getByRole('link', { name: 'Горячая вода' })).toBeInTheDocument();
     expect(
-      within(block).getByText(/Техника · Первый сигнал 20\.11 · Сигналов: 2 · Возвратов: 0/),
+      // Days since the first signal, by the clock this list reads (no fake one here).
+      within(block).getByText('Новый · никто не взял · 2 сигнала · первый: 20.11'),
     ).toBeInTheDocument();
+    expect(within(block).getAllByText('первый: 20.11 · последний: 20.11')).toHaveLength(2);
+    expect(within(block).getAllByText('Работы ещё нет')).toHaveLength(2);
     expect(within(block).getByText('Зависший')).toBeInTheDocument();
   });
 
@@ -431,7 +563,19 @@ describe('the page of a case', () => {
     render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
     expect(screen.getByRole('heading', { level: 1, name: 'Горячая вода' })).toBeInTheDocument();
     expect(screen.getByText('Возвратов: 1')).toBeInTheDocument();
-    expect(screen.getByText(/Решится 03\.12/)).toBeInTheDocument();
+    expect(screen.getByText(/решится 03\.12/)).toBeInTheDocument();
+    const facts = screen.getByRole('region', { name: 'Что известно' });
+    expect(within(facts).getByText('Горячая вода · горячая вода · Бойлер')).toBeInTheDocument();
+    expect(within(facts).getByText(/Комната 1/)).toBeInTheDocument();
+    expect(
+      within(facts).getByText(/^первый: ноябрь 2026.* · последний: 14\.11$/),
+    ).toBeInTheDocument();
+    expect(within(facts).getByText('2: отзывы 1 · задания 1')).toBeInTheDocument();
+    expect(
+      within(facts).getByText(
+        /Выполнено 15\.11 · исполнитель Техник 02 · выполнил Техник 02 · 3 фото/,
+      ),
+    ).toBeInTheDocument();
     const journal = screen.getByRole('region', { name: 'Лента случая' });
     expect(within(journal).getByText('Открыт: срочное сообщение гостя')).toBeInTheDocument();
     expect(
@@ -444,7 +588,7 @@ describe('the page of a case', () => {
     ).toContain('2026-11-14T20:04:00Z');
   });
 
-  test('a review is known to the day only: its line names the day it speaks of, not a midnight', () => {
+  test('a review is known by its month only: its line names the month, never the 1st as a day', () => {
     const review = {
       id: 9,
       kind: 'signal' as const,
@@ -453,23 +597,23 @@ describe('the page of a case', () => {
       backfill: true,
       params: {
         unit: 'review',
-        day: '2026-10-19',
-        signal_id: 's0000000-0000-4000-8000-000000000001',
+        day: '2026-10-01',
       },
     };
     state.detail = { data: detailOf({ events: [review] }), isError: false, error: null };
     render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
     const journal = screen.getByRole('region', { name: 'Лента случая' });
     const [time] = within(journal).getAllByRole('time');
-    expect(time).toHaveAttribute('datetime', '2026-10-19');
-    expect(time.textContent).not.toMatch(/00:00/);
+    expect(time).toHaveAttribute('datetime', '2026-10');
+    expect(time.textContent).toMatch(/октябрь 2026/i);
+    expect(time.textContent).not.toMatch(/01\.10|00:00/);
   });
 
   test('the place of the case links its task', () => {
     state.detail = { data: detailOf(), isError: false, error: null };
     render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
-    const linked = screen.getByRole('region', { name: 'Что связано' });
-    expect(within(linked).getByRole('link', { name: 'Нет горячей воды' })).toHaveAttribute(
+    const sources = screen.getByRole('region', { name: 'Источники' });
+    expect(within(sources).getByRole('link', { name: 'Нет горячей воды' })).toHaveAttribute(
       'href',
       '/problems/p0000000-0000-4000-8000-000000000001',
     );
@@ -543,31 +687,177 @@ describe('the page of a case', () => {
   });
 
   test('a review shows its channel and aspects in words, not codes', () => {
-    const scoreLink = {
-      id: 11,
-      unit: 'review' as const,
-      is_signal: true,
-      is_work: false,
-      caused_return: true,
-      day: '2026-11-16',
-      source: 'auto' as const,
-      excluded: false,
-      linked_at: '2026-11-20T10:00:00Z',
-      linked_by_name: null,
-      problem: null,
-      signal: { kind: 'review', channel: 'booking', aspects: { cleanliness: 2 } },
-      step: null,
-    };
+    const review = caseDetailSchema.shape.sources.parse([
+      {
+        id: 'l:11',
+        kind: 'review',
+        by_score: true,
+        property_id: 7,
+        on: '2026-11-01',
+        precision: 'month',
+        theme: 'hot_water',
+        channel: 'booking',
+        aspects: { cleanliness: 2 },
+        signal_id: 's0000000-0000-4000-8000-000000000001',
+        link: {
+          id: 11,
+          source: 'auto',
+          excluded: false,
+          caused_return: true,
+          linked_at: '2026-11-20T10:00:00Z',
+          linked_by_name: null,
+        },
+      },
+    ]);
     state.detail = {
-      data: detailOf({ links: [...detailOf().links, scoreLink] }),
+      data: detailOf({ sources: [...detailOf().sources, ...review] }),
       isError: false,
       error: null,
     };
     render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
-    const linked = screen.getByRole('region', { name: 'Что связано' });
-    expect(within(linked).getByText(/Booking\.com/)).toBeInTheDocument();
-    expect(within(linked).getByText(/чистота 2/)).toBeInTheDocument();
-    expect(within(linked).queryByText(/cleanliness/)).not.toBeInTheDocument();
+    const sources = screen.getByRole('region', { name: 'Источники' });
+    expect(within(sources).getByText('Booking.com')).toBeInTheDocument();
+    expect(within(sources).getByText(/оценки: чистота 2/)).toBeInTheDocument();
+    expect(within(sources).queryByText(/cleanliness/)).not.toBeInTheDocument();
+    // A review keeps its month: no day is made up for it.
+    expect(within(sources).getByText(/ноябрь 2026/)).toBeInTheDocument();
+    expect(within(sources).getByText('вызвал возврат')).toBeInTheDocument();
+    expect(
+      within(sources).getByRole('button', { name: 'Показать текст из Hostaway' }),
+    ).toHaveAttribute('data-signal', 's0000000-0000-4000-8000-000000000001');
+  });
+
+  test('the sources filter by kind', () => {
+    const review = caseDetailSchema.shape.sources.parse([
+      {
+        id: 'l:12',
+        kind: 'review',
+        property_id: 7,
+        on: '2026-10-01',
+        precision: 'month',
+        theme: 'hot_water',
+        channel: 'airbnb',
+      },
+    ]);
+    state.detail = {
+      data: detailOf({ sources: [...detailOf().sources, ...review] }),
+      isError: false,
+      error: null,
+    };
+    render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
+    const sources = screen.getByRole('region', { name: 'Источники' });
+    expect(within(sources).getAllByRole('listitem')).toHaveLength(2);
+    fireEvent.click(within(sources).getByRole('button', { name: 'Отзыв (1)' }));
+    expect(within(sources).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(sources).queryByText('Нет горячей воды')).not.toBeInTheDocument();
+  });
+
+  test('the plan shows its steps, and says what a plan is', () => {
+    state.detail = {
+      data: detailOf({
+        plans: [
+          {
+            id: 'pl000000-0000-4000-8000-000000000001',
+            title: 'Бойлер',
+            status: 'launched',
+            created_at: '2026-11-10T10:00:00Z',
+            launched_at: '2026-11-11T10:00:00Z',
+            steps: [
+              {
+                id: 'st000000-0000-4000-8000-000000000001',
+                kind: 'repair',
+                title: 'Заменить ТЭН',
+                title_i18n: null,
+                assignee_name: 'Техник 02',
+                due_on: '2026-12-02',
+                launched_at: '2026-11-11T10:00:00Z',
+                decided_at: null,
+                task: { id: 'p0000000-0000-4000-8000-000000000003', status: 'assigned' },
+              },
+            ],
+          },
+        ],
+      }),
+      isError: false,
+      error: null,
+    };
+    render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
+    const plan = screen.getByRole('region', { name: 'План' });
+    expect(within(plan).getByRole('link', { name: 'Бойлер' })).toHaveAttribute(
+      'href',
+      '/quality/plans/pl000000-0000-4000-8000-000000000001',
+    );
+    expect(within(plan).getByText(/Ремонт: Заменить ТЭН/)).toBeInTheDocument();
+    expect(within(plan).getByText(/Техник 02 · срок 02\.12 · запущен 11\.11/)).toBeInTheDocument();
+    fireEvent.focus(within(plan).getByRole('button', { name: 'План' }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent('шаг «ремонт» создаёт задание');
+  });
+
+  test('a case without a plan says where a plan is made', () => {
+    state.detail = { data: detailOf(), isError: false, error: null };
+    render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
+    expect(
+      within(screen.getByRole('region', { name: 'План' })).getByText(/Плана по этой теме нет/),
+    ).toBeInTheDocument();
+  });
+
+  test('«Создать задание» opens a form with the case’s name and urgency, and sends it', () => {
+    state.detail = { data: detailOf(), isError: false, error: null };
+    render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Создать задание' }));
+    const dialog = screen.getByRole('dialog', { name: 'Задание по случаю' });
+    expect(within(dialog).getByLabelText('Что сделать')).toHaveValue('Горячая вода');
+    expect(within(dialog).getByLabelText('Срочность')).toHaveValue('normal');
+    fireEvent.change(within(dialog).getByLabelText('Срочность'), { target: { value: 'critical' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Создать' }));
+    expect(state.created).toHaveLength(1);
+    expect(state.created[0]).toMatchObject({
+      title: 'Горячая вода',
+      priority: 'high',
+      critical: true,
+      dueOn: '',
+    });
+  });
+
+  test('a case of a category shows the name and urgency its category sets, and does not ask them', () => {
+    state.detail = {
+      data: detailOf({ category_id: 'cb100001-0000-4000-8000-000000000000' }),
+      isError: false,
+      error: null,
+    };
+    render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Создать задание' }));
+    const dialog = screen.getByRole('dialog', { name: 'Задание по случаю' });
+    expect(within(dialog).getByLabelText('Что сделать')).toBeDisabled();
+    expect(within(dialog).getByLabelText('Срочность')).toBeDisabled();
+    expect(within(dialog).getByLabelText('Что сделать')).toHaveAccessibleDescription(
+      'Название и срочность берутся из категории случая.',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Создать' }));
+    expect(state.created).toHaveLength(1);
+  });
+
+  test('a case that is no longer current makes no task', () => {
+    state.detail = { data: detailOf({ is_current: false }), isError: false, error: null };
+    render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
+    expect(screen.queryByRole('button', { name: 'Создать задание' })).not.toBeInTheDocument();
+  });
+
+  test('the state, the stuck mark and the area explain themselves', () => {
+    state.detail = {
+      data: detailOf({ stuck: { reason: 'returns', level: 'normal', returns: 2 } }),
+      isError: false,
+      error: null,
+    };
+    render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
+    fireEvent.focus(screen.getByRole('button', { name: 'На проверке' }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent('система ждёт срок проверки');
+    fireEvent.blur(screen.getByRole('button', { name: 'На проверке' }));
+    fireEvent.focus(screen.getByRole('button', { name: /Зависший/ }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent('нет движения работы 12 ч');
+    fireEvent.blur(screen.getByRole('button', { name: /Зависший/ }));
+    fireEvent.focus(screen.getByRole('button', { name: 'Техника' }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent('срок проверки');
   });
 
   test('a refusal of the server is said in words, with no raw text', () => {

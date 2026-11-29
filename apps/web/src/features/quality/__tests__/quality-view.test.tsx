@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vi
 import { i18n } from '@/lib/i18n';
 
 import { overviewSchema, type QualityOverview } from '../schema';
+import type { CasesOverview } from '../sources/schema';
 import {
   byCity,
   FOURTEEN_DAYS,
@@ -20,6 +21,7 @@ import {
 const state: {
   read: { data?: QualityOverview; isError: boolean; error: unknown };
   windows: QualityWindow[];
+  cases?: CasesOverview;
 } = { read: { isError: false, error: null }, windows: [] };
 
 vi.mock('../use-quality', () => ({
@@ -29,11 +31,21 @@ vi.mock('../use-quality', () => ({
   },
 }));
 
+vi.mock('../sources/use-sources', () => ({
+  useCasesOverview: () => ({ data: state.cases }),
+}));
+
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 import { QualityView } from '../quality-view';
+
+/** A paragraph by its whole text: the numbers in it are links of their own. */
+function paragraph(text: string) {
+  return (_: string, element: Element | null) =>
+    element?.tagName === 'P' && element.textContent === text;
+}
 
 function answering(data: QualityOverview): void {
   state.read = { data, isError: false, error: null };
@@ -54,6 +66,7 @@ beforeAll(() => {
 beforeEach(() => {
   window.history.replaceState(null, '', '/quality');
   state.windows = [];
+  state.cases = undefined;
   answering(overviewOfRows([placeOf()], []));
 });
 
@@ -93,7 +106,9 @@ describe('QualityView: the portfolio', () => {
     render(<QualityView />);
 
     const block = screen.getByRole('region', { name: 'Главные темы портфеля' });
-    expect(within(block).getByText('3 жалобы · 2 находки · 1 заведено')).toBeInTheDocument();
+    expect(
+      within(block).getByText(paragraph('3 жалобы · 2 находки · 1 заведено')),
+    ).toBeInTheDocument();
     expect(within(block).getByText('4 на 100 заездов (3 из 76)')).toBeInTheDocument();
     expect(within(block).queryByText(/\b6\b/)).not.toBeInTheDocument();
   });
@@ -127,7 +142,14 @@ describe('QualityView: the portfolio', () => {
     render(<QualityView />);
 
     expect(document.body.textContent).not.toMatch(/%/);
-    expect(screen.getAllByRole('button')).toHaveLength(QUALITY_WINDOWS.length);
+    // The windows, the tiles that narrow the table (pressed or not) and the hints: nothing writes.
+    const writing = screen
+      .getAllByRole('button')
+      .filter((button) => !button.hasAttribute('aria-pressed'))
+      .filter((button) => !button.classList.contains('cursor-help'));
+    expect(writing).toEqual([]);
+    expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(1);
+    expect(QUALITY_WINDOWS).toHaveLength(5);
   });
 
   test('a theme this build does not know leaves the screen standing, without it', () => {
@@ -356,8 +378,10 @@ describe('QualityView: the table', () => {
 
     const row = screen.getByRole('row', { name: /Old Town flat/ });
     expect(within(row).getAllByRole('listitem')).toHaveLength(3);
-    expect(within(row).getByText('Wi-Fi').textContent).toContain('↑');
-    expect(within(row).getByText('Растёт по жалобам')).toHaveClass('sr-only');
+    const wifi = within(row).getByRole('link', {
+      name: /^Wi-Fi · .*Растёт по жалобам · Источники$/,
+    });
+    expect(wifi.textContent).toContain('↑');
     expect(within(row).queryByText('Парковка')).not.toBeInTheDocument();
   });
 
@@ -397,12 +421,14 @@ describe('QualityView: the table', () => {
     render(<QualityView />);
 
     const row = screen.getByRole('row', { name: /Old Town flat/ });
-    const chip = within(row).getByText('Wi-Fi');
-    expect(within(chip).getByText('Тихо')).toHaveClass('sr-only');
-    expect(chip.textContent).toBe('Wi-Fi Тихо↑ Растёт по жалобам');
+    const chip = within(row).getByRole('link', {
+      name: 'Wi-Fi · Тихо · Растёт по жалобам · Источники',
+    });
+    // A quiet state is said to the reader only: the chip shows the theme and its arrow.
+    expect(chip.textContent).toBe('Wi-Fi↑');
   });
 
-  test('«только новое» leaves the places with a new theme, and says when there are none', () => {
+  test('«Показать: с открытыми» leaves the places with an open theme before the cases', () => {
     answering(
       overviewOfRows(
         [placeOf({ id: 1, name: 'New flat' }), placeOf({ id: 2, name: 'Old flat' })],
@@ -411,18 +437,110 @@ describe('QualityView: the table', () => {
     );
     render(<QualityView />);
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Только новое' }));
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    const show = screen.getByRole('combobox', { name: 'Показать' });
+    // Nothing is stuck while the cases are not started: the filter does not offer it.
+    expect(within(show).queryByRole('option', { name: 'С зависшими' })).not.toBeInTheDocument();
+    fireEvent.change(show, { target: { value: 'open' } });
 
-    expect(window.location.search).toBe('?new=1');
+    expect(window.location.search).toBe('?show=open');
     expect(screen.getByRole('link', { name: 'New flat' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Old flat' })).not.toBeInTheDocument();
   });
 
-  test('says so when nothing is new', () => {
+  test('a link that asks for the stuck ones keeps its option while the cases are not loaded', () => {
+    window.history.replaceState(null, '', '/quality?show=stuck');
+    render(<QualityView />);
+
+    expect(screen.getByRole('combobox', { name: 'Показать' })).toHaveValue('stuck');
+    expect(screen.getByText('Объектов с зависшими случаями нет')).toBeInTheDocument();
+  });
+
+  test('a link saved with «Только новое» opens on the open ones, and says so when there are none', () => {
     window.history.replaceState(null, '', '/quality?new=1');
     render(<QualityView />);
 
+    expect(screen.getByRole('combobox', { name: 'Показать' })).toHaveValue('open');
     expect(screen.getByText('Новых тем за этот период нет')).toBeInTheDocument();
+  });
+
+  test('a column header explains itself', () => {
+    answering(overviewOfRows([placeOf()], [themeOf({ reviews: 2, recent: 2 })]));
+    render(<QualityView />);
+
+    fireEvent.focus(screen.getByRole('button', { name: 'Доверие' }));
+
+    expect(screen.getByRole('tooltip')).toHaveTextContent('от 40 заездов');
+  });
+});
+
+describe('QualityView: the cases', () => {
+  const CASES: CasesOverview = {
+    since: '2026-11-28',
+    cases: [
+      {
+        id: 'c0000000-0000-4000-8000-000000000001',
+        property_id: 1,
+        theme: 'wifi',
+        category_id: null,
+        state: 'returned',
+        returns: 2,
+        critical: false,
+        stuck: true,
+      },
+    ],
+  };
+
+  test('the tiles count the open, returned and stuck cases, and narrow the table', () => {
+    state.cases = CASES;
+    answering(
+      overviewOfRows(
+        [placeOf({ id: 1, name: 'Wi-Fi flat' }), placeOf({ id: 2, name: 'Calm flat' })],
+        [themeOf({ property_id: 1, reviews: 2, recent: 2 })],
+      ),
+    );
+    render(<QualityView />);
+
+    const tiles = screen.getByRole('region', { name: 'Портфель за период' });
+    expect(within(tiles).queryByText('Новые темы')).not.toBeInTheDocument();
+    fireEvent.click(within(tiles).getByRole('button', { name: /Зависшие случаи/, pressed: false }));
+
+    expect(window.location.search).toBe('?show=stuck');
+    expect(screen.getByRole('link', { name: 'Wi-Fi flat' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Calm flat' })).not.toBeInTheDocument();
+  });
+
+  test('a chip takes its case’s state and opens the theme’s sources at the place', () => {
+    state.cases = CASES;
+    answering(
+      overviewOfRows([placeOf({ id: 1 })], [themeOf({ property_id: 1, reviews: 2, recent: 2 })]),
+    );
+    render(<QualityView />);
+
+    const chip = screen.getByRole('link', {
+      name: /^Wi-Fi · Вернулся · Зависший · .* · Источники$/,
+    });
+    expect(chip).toHaveAttribute('href', '/quality/1/themes/wifi');
+    fireEvent.focus(chip);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Вернулся: после исправления');
+  });
+
+  test('a theme of the portfolio opens its page', () => {
+    answering(
+      overviewOfRows([placeOf({ id: 1 })], [themeOf({ property_id: 1, reviews: 2, recent: 2 })]),
+    );
+    render(<QualityView />);
+
+    const portfolio = screen.getByRole('region', { name: 'Главные темы портфеля' });
+    expect(within(portfolio).getByRole('link', { name: 'Wi-Fi' })).toHaveAttribute(
+      'href',
+      '/quality/themes/wifi',
+    );
+    // The number opens the very rows it counted: its layer, in the block's window.
+    expect(within(portfolio).getByRole('link', { name: '2 жалобы' })).toHaveAttribute(
+      'href',
+      '/quality/themes/wifi?layer=reviews',
+    );
   });
 });
 
@@ -467,6 +585,11 @@ describe('QualityView: a city', () => {
     const group = screen.getByRole('region', { name: 'Группа: Prague' });
     expect(within(group).getByText('5 объектов, заездов: 150')).toBeInTheDocument();
     expect(within(group).getByText('Растёт')).toBeInTheDocument();
+    // A city's numbers open that city's sources, in the window they count (panel review 2026-11-29).
+    expect(within(group).getByRole('link', { name: /жалоб/ })).toHaveAttribute(
+      'href',
+      '/quality/themes/wifi?city=Prague&layer=reviews',
+    );
   });
 
   test('fewer make none, and the screen says why', () => {
@@ -738,7 +861,7 @@ describe('QualityView in the panel’s other languages', () => {
     render(<QualityView />);
 
     expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
-    expect(screen.getByText(layers)).toBeInTheDocument();
+    expect(screen.getAllByText(paragraph(layers))[0]).toBeInTheDocument();
     expect(screen.getByText(rate)).toBeInTheDocument();
   });
 });

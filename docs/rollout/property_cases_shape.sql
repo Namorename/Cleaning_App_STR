@@ -1,4 +1,4 @@
--- READ ONLY, one statement: the shape of the cases stage in a database, before or after its two
+-- READ ONLY, one statement: the shape of the cases stage in a database, before or after its three
 -- migrations (docs/rollout/property-cases-1128.md). Works on either side: it names no new object
 -- directly. Catalog only, no rows. Rights: anon, authenticated and PUBLIC only (service_role
 -- differs between the hosted and the local stack by default privileges; it is no client).
@@ -47,6 +47,30 @@ select json_build_object(
                  and (t.tgname like '%property\_case' or t.tgname = 'guest_signals_link_cleaning')),
   'cron', (select coalesce(string_agg(j.jobname || ' ' || j.schedule, ',' order by j.jobname), '')
            from cron.job j where j.jobname = 'refresh-property-cases'),
+  -- 20261129120000: the sources, the portfolio's theme, a task from a case and API v1 (the functions
+  -- named property_case% are in 'functions' above).
+  'sources', (select coalesce(string_agg(
+                p.proname || ' ' || left(md5(p.prosrc), 8) || ' ' || p.prosecdef || ' ' ||
+                coalesce((select string_agg(g.who, ',' order by g.who)
+                          from (select case a.grantee when 0 then 'PUBLIC' else a.grantee::regrole::text end as who
+                                from aclexplode(p.proacl) a
+                                where a.privilege_type = 'EXECUTE'
+                                  and a.grantee in (0, 'anon'::regrole, 'authenticated'::regrole)) g), '-'),
+                '; ' order by p.proname), '')
+              from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'public'
+                and p.proname in (
+                  'quality_priority_weights', 'quality_theme_priority', 'review_score_is_top',
+                  'quality_review_aspects', 'quality_source_task_json', 'quality_source_finding',
+                  'quality_source_review_json', 'quality_source_lift', 'quality_theme_source_rows',
+                  'quality_theme_sources', 'quality_area_scores', 'quality_theme_board', 'quality_theme_places',
+                  'create_property_case_task', 'api_quality_source_json', 'api_quality_case_json',
+                  'api_quality_case_detail_json', 'api_quality_event_params', 'api_quality_place_json', 'api_quality_case_of',
+                  'api_quality_theme_check', 'api_v1_list_cases', 'api_v1_get_case', 'api_v1_list_case_sources',
+                  'api_v1_list_quality_themes', 'api_v1_list_quality_sources', 'api_v1_decide_case',
+                  'api_v1_link_case_task', 'api_v1_unlink_case_task', 'api_v1_create_case_task')),
+  'scopes', (select coalesce(string_agg(s.id || ' ' || s.action || ' ' || s.operator, ',' order by s.id), '')
+             from public.api_scopes s where s.scope_group = 'quality'),
   'hosts_column', exists (select 1 from pg_attribute a
                           where a.attrelid = 'public.hosts'::regclass and a.attname = 'property_cases_since'
                             and not a.attisdropped)

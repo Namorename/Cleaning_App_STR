@@ -2,9 +2,13 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { problemKeys } from '@/features/problems/keys';
+import { taskKeys } from '@/features/tasks/keys';
 import { useSupabase } from '@/lib/supabase/use-client';
 
 import { qualityKeys } from '../keys';
+
+import { createCaseTask, type CaseTaskDraft } from '../sources/api';
 
 import { decideCase, fetchCaseDetail, fetchPlaceCases, linkCaseProblem } from './api';
 import type { CaseDecision, CaseDetail } from './schema';
@@ -61,6 +65,25 @@ export function useDecideCase(caseId: string) {
   return useMutation({
     mutationFn: (decision: CaseDecision) => decideCase(client, caseId, decision),
     onSuccess: settle,
+    onError: reread,
+  });
+}
+
+/** A task made from a case: the case answers with the task linked to it. */
+export function useCreateCaseTask(caseId: string) {
+  const client = useSupabase();
+  const queryClient = useQueryClient();
+  const settle = useSettle(caseId);
+  const reread = useReread(caseId);
+  return useMutation({
+    mutationFn: (draft: CaseTaskDraft) => createCaseTask(client, caseId, draft),
+    // The new task is in «Задания» (and any work it makes in «Уборки») at once, not after a stale read.
+    onSuccess: (detail: CaseDetail) =>
+      Promise.all([
+        settle(detail),
+        queryClient.invalidateQueries({ queryKey: problemKeys.all }),
+        queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+      ]),
     onError: reread,
   });
 }

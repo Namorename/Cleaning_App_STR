@@ -16,8 +16,11 @@ import {
 import { formatNumber, NO_VALUE } from '@/features/analytics/format';
 import { useLanguage } from '@/lib/use-language';
 
-import { qualityPlaceHref } from './address';
-import { ThemeChip, TrustChip } from './chips';
+import { Hint } from '@/components/hint';
+
+import { qualityPlaceHref, type QualityShow } from './address';
+import { TrustChip } from './chips';
+import { ThemeSourceChip } from './theme-links';
 import { formatRating } from './format';
 import type { PlaceRowView } from './view-model';
 
@@ -26,10 +29,16 @@ interface PlacesTableProps {
   window: QualityWindow;
   /** A city is a column only where the company groups by it. */
   showsCity: boolean;
+  /** The cases are started: a chip takes its case's state. */
+  started?: boolean;
+  /** «Показать»: what an empty table says. */
+  show?: QualityShow;
 }
 
-interface PlaceRowProps extends Omit<PlacesTableProps, 'rows'> {
+interface PlaceRowProps {
   row: PlaceRowView;
+  window: QualityWindow;
+  showsCity: boolean;
 }
 
 function PlaceRow({ row, window, showsCity }: PlaceRowProps) {
@@ -64,7 +73,12 @@ function PlaceRow({ row, window, showsCity }: PlaceRowProps) {
           <ul className="flex flex-wrap gap-1">
             {themes.map((line) => (
               <li key={line.theme}>
-                <ThemeChip line={line} />
+                <ThemeSourceChip
+                  line={line}
+                  placeId={place.id}
+                  window={window}
+                  current={row.cases.find((one) => one.theme === line.theme)}
+                />
               </li>
             ))}
           </ul>
@@ -81,8 +95,23 @@ function PlaceRow({ row, window, showsCity }: PlaceRowProps) {
  * The places in their order. On a phone the table scrolls inside its own frame.
  * A city always has a place, so only «только новое» can leave the table empty.
  */
-export function PlacesTable({ rows, window, showsCity }: PlacesTableProps) {
+export function PlacesTable({
+  rows,
+  window,
+  showsCity,
+  started = false,
+  show = 'all',
+}: PlacesTableProps) {
   const { t } = useTranslation();
+  const head = (key: 'rating' | 'stays' | 'themes' | 'trust') => (
+    <Hint text={t(`panel.quality.places.hint.${key}`)}>{t(`panel.quality.places.${key}`)}</Hint>
+  );
+  const empty =
+    show === 'all'
+      ? t('panel.quality.places.noNew')
+      : started || show === 'stuck'
+        ? t(`panel.quality.places.none.${show}`)
+        : t('panel.quality.places.noNew');
 
   return (
     <section
@@ -91,7 +120,7 @@ export function PlacesTable({ rows, window, showsCity }: PlacesTableProps) {
     >
       <h2 className="text-base font-semibold">{t('panel.quality.places.title')}</h2>
       {rows.length === 0 ? (
-        <EmptyState>{t('panel.quality.places.noNew')}</EmptyState>
+        <EmptyState>{empty}</EmptyState>
       ) : (
         <>
           <Table>
@@ -99,10 +128,10 @@ export function PlacesTable({ rows, window, showsCity }: PlacesTableProps) {
               <TableRow>
                 <TableHead>{t('panel.quality.places.name')}</TableHead>
                 {showsCity ? <TableHead>{t('panel.quality.places.city')}</TableHead> : null}
-                <TableHead>{t('panel.quality.places.rating')}</TableHead>
-                <TableHead>{t('panel.quality.places.stays')}</TableHead>
-                <TableHead>{t('panel.quality.places.themes')}</TableHead>
-                <TableHead>{t('panel.quality.places.trust')}</TableHead>
+                <TableHead>{head('rating')}</TableHead>
+                <TableHead>{head('stays')}</TableHead>
+                <TableHead>{head('themes')}</TableHead>
+                <TableHead>{head('trust')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

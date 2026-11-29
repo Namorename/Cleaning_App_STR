@@ -1,5 +1,6 @@
 'use client';
 
+import type { QualityWindow } from '@str-ops/shared';
 import { useTranslation } from 'react-i18next';
 
 import { PageBackLink, PageHeader } from '@/components/page-header';
@@ -10,7 +11,12 @@ import { formatDay, formatShortDay } from '@/lib/format-date';
 import { useAddressState } from '@/lib/use-address-state';
 import { useLanguage } from '@/lib/use-language';
 
-import { qualityHref, readQualityWindow, writeQualityWindow } from './address';
+import {
+  qualityHref,
+  qualityPlaceThemeHref,
+  readQualityWindow,
+  writeQualityWindow,
+} from './address';
 import { ReadingBand, ShortWindowBand, StaysBand } from './bands';
 import { PlaceCases, ThemeCaseLead } from './cases/place-cases';
 import type { CaseRow } from './cases/schema';
@@ -72,6 +78,8 @@ function PlaceFacts({ card, view }: PlaceFactsProps) {
 interface ThemesBlockProps {
   title: string;
   place: QualityPlaceCard['place'];
+  /** The card's window: a theme's sources open in it. */
+  window: QualityWindow;
   lines: readonly PlaceThemeLine[];
   /** Said in place of the list when there is nothing in it. */
   emptyText?: string;
@@ -81,7 +89,7 @@ interface ThemesBlockProps {
   since: string | null | undefined;
 }
 
-function ThemesBlock({ title, place, lines, emptyText, cases, since }: ThemesBlockProps) {
+function ThemesBlock({ title, place, window, lines, emptyText, cases, since }: ThemesBlockProps) {
   return (
     <section
       aria-label={title}
@@ -96,6 +104,7 @@ function ThemesBlock({ title, place, lines, emptyText, cases, since }: ThemesBlo
             <PlaceThemeItem
               key={line.theme}
               line={line}
+              href={(layer) => qualityPlaceThemeHref(place.id, line.theme, window, layer)}
               lead={
                 <ThemeCaseLead theme={line.theme} state={line.state} cases={cases} since={since} />
               }
@@ -181,6 +190,7 @@ function PlaceCard({ card }: { card: QualityPlaceCard }) {
           <ThemesBlock
             title={t('panel.quality.card.important')}
             place={card.place}
+            window={card.window}
             lines={view.important}
             emptyText={t('panel.quality.card.noImportant')}
             cases={cases}
@@ -190,6 +200,7 @@ function PlaceCard({ card }: { card: QualityPlaceCard }) {
             <ThemesBlock
               title={t('panel.quality.card.others')}
               place={card.place}
+              window={card.window}
               lines={view.others}
               cases={cases}
               since={since}

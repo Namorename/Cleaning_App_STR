@@ -12,6 +12,10 @@ begin
   if to_regclass('public.property_cases') is null then
     raise exception 'Migration 20261128130000 is not in this database: nothing to roll back';
   end if;
+  -- 20261129120000 reads these functions and tables: it goes first.
+  if to_regprocedure('public.property_cases_overview()') is not null then
+    raise exception 'Roll back 20261129120000 first (docs/one-off-writes/property-case-sources-rollback.sql)';
+  end if;
 
   perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'refresh-property-cases';
 

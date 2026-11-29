@@ -143,6 +143,13 @@ const CONFLICT_REASONS: ReadonlySet<string> = new Set([
   "serverErrors.problemArchived",
   // A card on a board in the archive: the board may be returned.
   "serverErrors.boardArchived",
+  // A case's state refuses the decision now (decided, open already, not on watch, another case of
+  // the theme open, no longer current): it may take it once the case moves.
+  "serverErrors.caseDecided",
+  "serverErrors.caseOpen",
+  "serverErrors.caseNotWatched",
+  "serverErrors.caseKeyTaken",
+  "serverErrors.caseNotCurrent",
 ]);
 
 const KNOWN_API_CODES: ReadonlySet<string> = new Set(Object.keys(PROBLEMS));

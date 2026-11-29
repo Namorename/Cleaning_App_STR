@@ -3,22 +3,37 @@
 import { dayOfInstant, type Language, type Tone } from '@str-ops/shared';
 import { useTranslation } from 'react-i18next';
 
+import { Hint } from '@/components/hint';
 import { Badge } from '@/components/ui/badge';
 import { TONE_BADGE, TONE_MARK_BG } from '@/lib/design/tone-classes';
-import { formatDateTime, formatDay } from '@/lib/format-date';
+import { formatDateTime } from '@/lib/format-date';
 import { useLanguage } from '@/lib/use-language';
 import { cn } from '@/lib/utils';
+
+import { formatOn } from '../sources/source-words';
 
 import { CASE_STATE_TONE, caseSteps, eventLine, stuckLine } from './case-words';
 import type { CaseDetail, CaseEvent, CaseRow, CaseState } from './schema';
 
-/** A case's state as a chip: its tone and its word, never the colour alone. */
-export function CaseStateChip({ state }: { state: CaseState }) {
+/**
+ * A case's state as a chip: its tone and its word, never the colour alone. `hinted` explains the state
+ * (what it means and what the system waits for); inside a link the link carries the hint instead.
+ */
+export function CaseStateChip({ state, hinted = false }: { state: CaseState; hinted?: boolean }) {
   const { t } = useTranslation();
-  return <Badge tone={CASE_STATE_TONE[state]}>{t(`panel.quality.cases.state.${state}`)}</Badge>;
+  const chip = (
+    <Badge tone={CASE_STATE_TONE[state]}>{t(`panel.quality.cases.state.${state}`)}</Badge>
+  );
+  return hinted ? (
+    <Hint text={t(`panel.quality.cases.stateHint.${state}`)} className="no-underline">
+      {chip}
+    </Hint>
+  ) : (
+    chip
+  );
 }
 
-/** «Зависший» and why, or nothing. */
+/** «Зависший», why, and the rule it waits too long by — or nothing. */
 export function StuckBadge({ row }: { row: Pick<CaseRow, 'stuck'> }) {
   const { t } = useTranslation();
   const why = stuckLine(row, t);
@@ -26,10 +41,35 @@ export function StuckBadge({ row }: { row: Pick<CaseRow, 'stuck'> }) {
     return null;
   }
   return (
-    <Badge tone="critical" title={why}>
-      {t('panel.quality.cases.labels.stuck')}
-      <span className="sr-only">: {why}</span>
-    </Badge>
+    <Hint text={`${why}\n\n${t('panel.quality.cases.stuckHint')}`} className="no-underline">
+      <Badge tone="critical">
+        {t('panel.quality.cases.labels.stuck')}
+        <span className="sr-only">: {why}</span>
+      </Badge>
+    </Hint>
+  );
+}
+
+/** «Мало данных» on a case resolved on few stays, with what it means. */
+export function FewDataBadge({ row }: { row: Pick<CaseRow, 'resolved_note'> }) {
+  const { t } = useTranslation();
+  if (row.resolved_note !== 'few_stays') {
+    return null;
+  }
+  return (
+    <Hint text={t('panel.quality.cases.fewDataHint')} className="no-underline">
+      <Badge tone="neutral">{t('panel.quality.trust.low')}</Badge>
+    </Hint>
+  );
+}
+
+/** The case's area as a chip that explains itself. */
+export function AreaChip({ area }: { area: CaseRow['area'] }) {
+  const { t } = useTranslation();
+  return (
+    <Hint text={t('panel.quality.cases.areaHint')} className="no-underline">
+      <Badge tone="neutral">{t(`panel.quality.cases.area.${area}`)}</Badge>
+    </Hint>
   );
 }
 
@@ -80,14 +120,18 @@ const EVENT_TONE: Readonly<Partial<Record<CaseEvent['kind'], Tone>>> = {
   dismissed: 'cancelled',
 };
 
-/** Units known to the day only: a review's time is cut, so its line names the day it speaks of. */
-const DAY_ONLY_UNITS: ReadonlySet<string> = new Set(['review', 'score']);
+/**
+ * Units known by their month only: a review's day is cut, so its line names the month it speaks of —
+ * the same as its row in the sources, never the 1st of it as a day.
+ */
+const MONTH_ONLY_UNITS: ReadonlySet<string> = new Set(['review', 'score']);
 
 function EventTime({ event, language }: { event: CaseEvent; language: Language }) {
+  const { t } = useTranslation();
   const unit = typeof event.params.unit === 'string' ? event.params.unit : null;
   const day = typeof event.params.day === 'string' ? event.params.day : null;
-  if (unit !== null && DAY_ONLY_UNITS.has(unit) && day !== null) {
-    return <time dateTime={day}>{formatDay(day, language)}</time>;
+  if (unit !== null && MONTH_ONLY_UNITS.has(unit) && day !== null) {
+    return <time dateTime={day.slice(0, 7)}>{formatOn(day, 'month', t, language)}</time>;
   }
   return <time dateTime={event.at}>{formatDateTime(event.at, language)}</time>;
 }

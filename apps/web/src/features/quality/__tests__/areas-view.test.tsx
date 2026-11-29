@@ -142,7 +142,11 @@ describe('AreasView: an area', () => {
     expect(within(wifi).getByText('2 объекта')).toBeInTheDocument();
     expect(within(wifi).getByRole('link', { name: 'Old Town flat' })).toHaveAttribute(
       'href',
-      '/quality/7?w=3m',
+      '/quality/7/themes/wifi?w=3m',
+    );
+    expect(within(wifi).getByRole('link', { name: 'Wi-Fi' })).toHaveAttribute(
+      'href',
+      '/quality/themes/wifi',
     );
     expect(within(wifi).getByText('3 из 40 заездов · гости')).toBeInTheDocument();
     expect(within(wifi).getByText('2 из 21 заезда · сотрудники')).toBeInTheDocument();

@@ -63,18 +63,24 @@ describe('the MCP server page', () => {
     expect(within(clients).getByText(/sign in as a company admin/)).toBeInTheDocument();
   });
 
-  test('lists every tool with its scope, and marks the four that change data', async () => {
+  test('lists every tool with its scope, and marks the eight that change data', async () => {
     await renderPage();
 
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
-    expect(rows).toHaveLength(20);
-    expect(rows.filter((row) => within(row).queryByText('Changes data') !== null)).toHaveLength(4);
+    expect(rows).toHaveLength(29);
+    expect(rows.filter((row) => within(row).queryByText('Changes data') !== null)).toHaveLength(8);
     const me = rows.find((row) => within(row).queryByText('get_me') !== null);
     expect(me).toHaveTextContent('Any key');
     const assign = rows.find((row) => within(row).queryByText('assign_cleaning') !== null);
     expect(assign).toHaveTextContent('cleanings:assign');
     const card = rows.find((row) => within(row).queryByText('create_board_card') !== null);
     expect(card).toHaveTextContent('boards:create_cards');
+    // Property quality (2026-11-29): reads under quality:read, decisions under quality:decide.
+    const cases = rows.find((row) => within(row).queryByText('list_cases') !== null);
+    expect(cases).toHaveTextContent('quality:read');
+    const decide = rows.find((row) => within(row).queryByText('decide_case') !== null);
+    expect(decide).toHaveTextContent('quality:decide');
+    expect(decide).toHaveTextContent('Changes data');
   });
 
   test('in Russian, the scopes read as the key form says them', async () => {
@@ -86,7 +92,9 @@ describe('the MCP server page', () => {
     expect(within(table).getAllByText('Чтение уборок')).toHaveLength(2);
     // list_boards and list_board_cards, both under «boards:read».
     expect(within(table).getAllByText('Доски — чтение')).toHaveLength(2);
-    expect(within(table).getAllByText('Меняет данные')).toHaveLength(4);
+    // The five reads of property quality, under «quality:read».
+    expect(within(table).getAllByText('Качество — чтение')).toHaveLength(5);
+    expect(within(table).getAllByText('Меняет данные')).toHaveLength(8);
     expect(screen.getByRole('main')).toHaveAttribute('lang', 'ru');
   });
 

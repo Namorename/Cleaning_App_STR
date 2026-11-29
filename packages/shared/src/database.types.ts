@@ -5487,6 +5487,71 @@ export type Database = {
         }
         Returns: Json
       }
+      api_quality_case_detail_json: {
+        Args: { p_case_id: string }
+        Returns: Json
+      }
+      api_quality_case_json: { Args: { p_case_id: string }; Returns: Json }
+      api_quality_case_of: {
+        Args: {
+          p_case_id: string
+          p_ctx: Database["public"]["CompositeTypes"]["api_context"]
+        }
+        Returns: {
+          area: Database["public"]["Enums"]["property_case_area"]
+          backfill: boolean
+          category_id: string | null
+          created_at: string
+          critical: boolean
+          decided_at: string | null
+          decided_by: string | null
+          decision: string | null
+          decision_reason:
+            | Database["public"]["Enums"]["property_case_reason"]
+            | null
+          evaluated_at: string
+          family_id: number
+          first_action_at: string | null
+          first_signal_on: string
+          fix_evidence: string | null
+          fixed_at: string | null
+          host_id: string
+          id: string
+          is_current: boolean
+          last_returned_at: string | null
+          office_note: string | null
+          opened_at: string
+          opened_by_rule: string
+          owner_id: string | null
+          resolved_at: string | null
+          resolved_note: string | null
+          returns: number
+          review_on: string | null
+          seasonal: boolean
+          severity: Database["public"]["Enums"]["problem_priority"]
+          state: Database["public"]["Enums"]["property_case_state"]
+          theme: string | null
+          updated_at: string
+          watch_days: number | null
+          watch_extended: boolean
+          watch_stays_needed: number | null
+          watch_stays_seen: number
+          watch_until: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "property_cases"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      api_quality_event_params: { Args: { p_params: Json }; Returns: Json }
+      api_quality_place_json: { Args: { p_row: Json }; Returns: Json }
+      api_quality_source_json: { Args: { p_row: Json }; Returns: Json }
+      api_quality_theme_check: {
+        Args: { p_field: string; p_theme: string }
+        Returns: undefined
+      }
       api_require: {
         Args: {
           p_ctx: Database["public"]["CompositeTypes"]["api_context"]
@@ -5565,6 +5630,20 @@ export type Database = {
         }
         Returns: Json
       }
+      api_v1_create_case_task: {
+        Args: {
+          p_category_id?: string
+          p_description?: string
+          p_digest: string
+          p_due_on?: string
+          p_id: string
+          p_idempotency_key: string
+          p_priority?: string
+          p_request_hash: string
+          p_title: string
+        }
+        Returns: Json
+      }
       api_v1_create_task: {
         Args: {
           p_assignee_id?: string
@@ -5581,8 +5660,25 @@ export type Database = {
         }
         Returns: Json
       }
+      api_v1_decide_case: {
+        Args: {
+          p_action: string
+          p_days?: number
+          p_digest: string
+          p_id: string
+          p_idempotency_key: string
+          p_reason?: string
+          p_request_hash: string
+          p_review_on?: string
+        }
+        Returns: Json
+      }
       api_v1_get_booking: {
         Args: { p_digest: string; p_id: number }
+        Returns: Json
+      }
+      api_v1_get_case: {
+        Args: { p_digest: string; p_id: string }
         Returns: Json
       }
       api_v1_get_cleaning: {
@@ -5601,6 +5697,16 @@ export type Database = {
       }
       api_v1_get_task: {
         Args: { p_digest: string; p_id: string }
+        Returns: Json
+      }
+      api_v1_link_case_task: {
+        Args: {
+          p_digest: string
+          p_id: string
+          p_idempotency_key: string
+          p_request_hash: string
+          p_task_id: string
+        }
         Returns: Json
       }
       api_v1_list_board_cards: {
@@ -5644,6 +5750,30 @@ export type Database = {
         }
         Returns: Json
       }
+      api_v1_list_case_sources: {
+        Args: {
+          p_channel?: string[]
+          p_digest: string
+          p_id: string
+          p_kind?: string[]
+        }
+        Returns: Json
+      }
+      api_v1_list_cases: {
+        Args: {
+          p_after_id?: string
+          p_after_opened?: string
+          p_area?: string
+          p_digest: string
+          p_include_closed?: boolean
+          p_limit?: number
+          p_property_id?: number
+          p_state?: string[]
+          p_stuck?: boolean
+          p_theme?: string
+        }
+        Returns: Json
+      }
       api_v1_list_cleaning_media: {
         Args: { p_cleaning_id: string; p_digest: string }
         Returns: Json
@@ -5675,6 +5805,24 @@ export type Database = {
         }
         Returns: Json
       }
+      api_v1_list_quality_sources: {
+        Args: {
+          p_after_id?: string
+          p_after_on?: string
+          p_channel?: string[]
+          p_digest: string
+          p_kind?: string[]
+          p_limit?: number
+          p_property_id?: number
+          p_theme: string
+          p_window?: string
+        }
+        Returns: Json
+      }
+      api_v1_list_quality_themes: {
+        Args: { p_digest: string; p_property_id?: number; p_theme?: string }
+        Returns: Json
+      }
       api_v1_list_staff: {
         Args: {
           p_active?: boolean
@@ -5703,6 +5851,16 @@ export type Database = {
           p_property_id?: number
           p_status?: string[]
           p_updated_since?: string
+        }
+        Returns: Json
+      }
+      api_v1_unlink_case_task: {
+        Args: {
+          p_digest: string
+          p_id: string
+          p_idempotency_key: string
+          p_request_hash: string
+          p_task_id: string
         }
         Returns: Json
       }
@@ -6295,6 +6453,19 @@ export type Database = {
           p_preset: string
           p_property_ids?: number[]
           p_scopes?: string[]
+        }
+        Returns: Json
+      }
+      create_property_case_task: {
+        Args: {
+          p_case_id: string
+          p_category_id?: string
+          p_critical?: boolean
+          p_description?: string
+          p_due_on?: string
+          p_priority?: Database["public"]["Enums"]["problem_priority"]
+          p_problem_id: string
+          p_title: string
         }
         Returns: Json
       }
@@ -7462,6 +7633,22 @@ export type Database = {
         Args: { p_case_id: string; p_category: string; p_room: number }
         Returns: boolean
       }
+      property_case_signal_days: {
+        Args: { p_case_id: string }
+        Returns: {
+          on_day: string
+          prec: string
+          rank: number
+        }[]
+      }
+      property_case_source_rows: {
+        Args: { p_case_id: string }
+        Returns: {
+          on_day: string
+          sort_id: string
+          src: Json
+        }[]
+      }
       property_case_stays: {
         Args: { p_family: number; p_from: string; p_host: string; p_to: string }
         Returns: {
@@ -7539,6 +7726,7 @@ export type Database = {
         Args: { p_property_id: number }
         Returns: Json
       }
+      property_cases_overview: { Args: never; Returns: Json }
       property_cases_start: { Args: { p_host?: string }; Returns: Json }
       property_cases_sweep: {
         Args: { p_backfill?: boolean; p_host?: string }
@@ -7661,6 +7849,16 @@ export type Database = {
       push_settle: { Args: never; Returns: string }
       push_timezone: { Args: never; Returns: string }
       push_tokens_per_person: { Args: never; Returns: number }
+      quality_area_scores: {
+        Args: { p_from: string; p_host: string }
+        Returns: {
+          area: Database["public"]["Enums"]["property_case_area"]
+          bad: number
+          family_id: number
+          rated: number
+          top: number
+        }[]
+      }
       quality_areas: { Args: { p_window: string }; Returns: Json }
       quality_bounds: {
         Args: { p_today: string; p_window: string }
@@ -7706,7 +7904,61 @@ export type Database = {
         }
         Returns: Json
       }
+      quality_priority_weights: { Args: never; Returns: Json }
+      quality_review_aspects: {
+        Args: {
+          p_area: Database["public"]["Enums"]["property_case_area"]
+          p_ratings: Json
+        }
+        Returns: Json
+      }
       quality_settled_to: { Args: { p_today: string }; Returns: string }
+      quality_source_finding: {
+        Args: {
+          p_conversation_key: string
+          p_host: string
+          p_signal_id: string
+          p_theme: string
+        }
+        Returns: {
+          kind: Database["public"]["Enums"]["signal_finding_kind"]
+          problem_id: string
+          subject: string
+        }[]
+      }
+      quality_source_lift: { Args: { p_part: Json }; Returns: Json }
+      quality_source_review_json: {
+        Args: {
+          p_area: Database["public"]["Enums"]["property_case_area"]
+          p_signal_id: string
+          p_theme: string
+        }
+        Returns: Json
+      }
+      quality_source_task_json: {
+        Args: { p_problem_id: string }
+        Returns: Json
+      }
+      quality_theme_board: {
+        Args: { p_family: number; p_host: string; p_theme: string }
+        Returns: {
+          property_id: number
+          src: Json
+          theme: string
+        }[]
+      }
+      quality_theme_places: { Args: { p_theme: string }; Returns: Json }
+      quality_theme_priority: {
+        Args: {
+          p_critical: boolean
+          p_high: boolean
+          p_returns: number
+          p_scores_below: boolean
+          p_signals_90: number
+          p_stuck: boolean
+        }
+        Returns: Json
+      }
       quality_theme_rows: {
         Args: {
           p_from: string
@@ -7717,6 +7969,24 @@ export type Database = {
           p_property: number
           p_today: string
         }
+        Returns: Json
+      }
+      quality_theme_source_rows: {
+        Args: {
+          p_family: number
+          p_from: string
+          p_grain: string
+          p_host: string
+          p_theme: string
+        }
+        Returns: {
+          on_day: string
+          sort_id: string
+          src: Json
+        }[]
+      }
+      quality_theme_sources: {
+        Args: { p_property_id?: number; p_theme: string; p_window?: string }
         Returns: Json
       }
       queue_polled_conversations: {
@@ -8208,6 +8478,13 @@ export type Database = {
         }[]
       }
       review_score_is_bad: {
+        Args: {
+          p_channel: Database["public"]["Enums"]["signal_channel"]
+          p_score: number
+        }
+        Returns: boolean
+      }
+      review_score_is_top: {
         Args: {
           p_channel: Database["public"]["Enums"]["signal_channel"]
           p_score: number

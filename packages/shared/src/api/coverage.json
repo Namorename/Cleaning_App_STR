@@ -235,6 +235,41 @@
       "reason": "API plumbing: what a property looks like in the API, codes masked.",
       "defined_in": "20261028100000_public_api_v1.sql"
     },
+    "api_quality_case_detail_json": {
+      "status": "internal",
+      "reason": "API plumbing: a case with its journal, sources and plans in API v1",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "api_quality_case_json": {
+      "status": "internal",
+      "reason": "API plumbing: a case in API v1, people by id, no office comment",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "api_quality_event_params": {
+      "status": "internal",
+      "reason": "API plumbing: the named codes and ids of a case journal line; never a review id or a stay day",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "api_quality_case_of": {
+      "status": "internal",
+      "reason": "API plumbing: the case a key may see (its company, its properties)",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "api_quality_place_json": {
+      "status": "internal",
+      "reason": "API plumbing: a house's theme in API v1 without its name",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "api_quality_source_json": {
+      "status": "internal",
+      "reason": "API plumbing: the whitelist of a source in API v1, metadata only: no guest words, titles, names or review ids",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "api_quality_theme_check": {
+      "status": "internal",
+      "reason": "API plumbing: refuses a theme code API v1 does not know as a 400",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
     "api_require": {
       "status": "internal",
       "reason": "API plumbing: a second scope inside one operation.",
@@ -302,6 +337,15 @@
       "reason": "The createBoardCard operation of API v1 (owner 2026-11-26).",
       "defined_in": "20261126140000_api_boards.sql"
     },
+    "api_v1_create_case_task": {
+      "status": "exposed",
+      "scope": "quality:decide",
+      "operations": [
+        "createCaseTask"
+      ],
+      "reason": "The createCaseTask operation of API v1 (owner 2026-11-29).",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
     "api_v1_create_task": {
       "status": "exposed",
       "scope": "tasks:create",
@@ -311,6 +355,15 @@
       "reason": "The createTask operation of API v1.",
       "defined_in": "20261028100000_public_api_v1.sql"
     },
+    "api_v1_decide_case": {
+      "status": "exposed",
+      "scope": "quality:decide",
+      "operations": [
+        "decideCase"
+      ],
+      "reason": "The decideCase operation of API v1 (owner 2026-11-29).",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
     "api_v1_get_booking": {
       "status": "exposed",
       "scope": "bookings:read",
@@ -319,6 +372,15 @@
       ],
       "reason": "The getBooking operation of API v1.",
       "defined_in": "20261028100000_public_api_v1.sql"
+    },
+    "api_v1_get_case": {
+      "status": "exposed",
+      "scope": "quality:read",
+      "operations": [
+        "getCase"
+      ],
+      "reason": "The getCase operation of API v1 (owner 2026-11-29).",
+      "defined_in": "20261129120000_property_case_sources.sql"
     },
     "api_v1_get_cleaning": {
       "status": "exposed",
@@ -373,6 +435,15 @@
       "reason": "The getTask operation of API v1.",
       "defined_in": "20261028100000_public_api_v1.sql"
     },
+    "api_v1_link_case_task": {
+      "status": "exposed",
+      "scope": "quality:decide",
+      "operations": [
+        "linkCaseTask"
+      ],
+      "reason": "The linkCaseTask operation of API v1 (owner 2026-11-29).",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
     "api_v1_list_board_cards": {
       "status": "exposed",
       "scope": "boards:read",
@@ -399,6 +470,24 @@
       ],
       "reason": "The listBookings operation of API v1.",
       "defined_in": "20261028100000_public_api_v1.sql"
+    },
+    "api_v1_list_case_sources": {
+      "status": "exposed",
+      "scope": "quality:read",
+      "operations": [
+        "listCaseSources"
+      ],
+      "reason": "The listCaseSources operation of API v1 (owner 2026-11-29).",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "api_v1_list_cases": {
+      "status": "exposed",
+      "scope": "quality:read",
+      "operations": [
+        "listCases"
+      ],
+      "reason": "The listCases operation of API v1 (owner 2026-11-29).",
+      "defined_in": "20261129120000_property_case_sources.sql"
     },
     "api_v1_list_cleaning_media": {
       "status": "exposed",
@@ -427,6 +516,24 @@
       "reason": "The listProperties operation of API v1.",
       "defined_in": "20261028100000_public_api_v1.sql"
     },
+    "api_v1_list_quality_sources": {
+      "status": "exposed",
+      "scope": "quality:read",
+      "operations": [
+        "listQualitySources"
+      ],
+      "reason": "The listQualitySources operation of API v1 (owner 2026-11-29).",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "api_v1_list_quality_themes": {
+      "status": "exposed",
+      "scope": "quality:read",
+      "operations": [
+        "listQualityThemes"
+      ],
+      "reason": "The listQualityThemes operation of API v1 (owner 2026-11-29).",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
     "api_v1_list_staff": {
       "status": "exposed",
       "scope": "staff:read",
@@ -453,6 +560,15 @@
       ],
       "reason": "The listTasks operation of API v1.",
       "defined_in": "20261028100000_public_api_v1.sql"
+    },
+    "api_v1_unlink_case_task": {
+      "status": "exposed",
+      "scope": "quality:decide",
+      "operations": [
+        "unlinkCaseTask"
+      ],
+      "reason": "The unlinkCaseTask operation of API v1 (owner 2026-11-29).",
+      "defined_in": "20261129120000_property_case_sources.sql"
     },
     "apply_guest_message_reading": {
       "status": "internal",
@@ -662,6 +778,15 @@
       "reason": "forbidden: api_keys:manage - keys are made, changed and revoked by an admin in the panel, never through the API.",
       "defined_in": "20261028100000_public_api_v1.sql"
     },
+    "create_property_case_task": {
+      "status": "exposed",
+      "scope": "quality:decide",
+      "operations": [
+        "createCaseTask"
+      ],
+      "reason": "makes a task from a case (house, category, theme, linked by hand); API v1 does it as the key's maker and asks tasks:create too (owner 2026-11-29)",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
     "create_signal_problem": {
       "status": "internal",
       "reason": "helper of approve_signal_finding/decide_signal_finding: inserts the task (problem) a finding asks for; execute revoked from every role",
@@ -678,8 +803,12 @@
       "defined_in": "20261102100000_guest_signal_texts_boundary.sql"
     },
     "decide_property_case": {
-      "status": "internal",
-      "reason": "этап 1, внутренний",
+      "status": "exposed",
+      "scope": "quality:decide",
+      "operations": [
+        "decideCase"
+      ],
+      "reason": "the office's decisions on a case; API v1 accepts, dismisses, reopens and extends through it as the key's maker (owner 2026-11-29); resolve and the office comment stay in the panel",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "decide_signal_finding": {
@@ -880,7 +1009,7 @@
     },
     "guest_signals_link_cleaning": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "trigger: a new review is linked to the cleaning before its stay",
       "defined_in": "20261128120000_review_cleaning_links.sql"
     },
     "guest_signals_touch": {
@@ -1059,13 +1188,18 @@
       "defined_in": "20261110220000_resolution_plans.sql"
     },
     "link_property_case_problem": {
-      "status": "internal",
-      "reason": "этап 1, внутренний",
+      "status": "exposed",
+      "scope": "quality:decide",
+      "operations": [
+        "linkCaseTask",
+        "unlinkCaseTask"
+      ],
+      "reason": "links or unlinks a task of the house by hand; API v1 does it as the key's maker (owner 2026-11-29)",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "link_review_cleaning": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "links a review to the cleaning before its stay; called by the trigger and the one-off load; the link stays out of API v1 (privacy: no comparison of cleaners)",
       "defined_in": "20261128120000_review_cleaning_links.sql"
     },
     "list_api_key_events": {
@@ -1345,137 +1479,165 @@
     },
     "property_case_area": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "pure rule: the area of a theme; called inside the case functions",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_area_aspects": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "pure rule: the review aspects of an area; called inside the case functions",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_day": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "pure helper: the company's day of a moment (Europe/Prague)",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_detail": {
-      "status": "internal",
-      "reason": "этап 1, внутренний",
+      "status": "exposed",
+      "scope": "quality:read",
+      "operations": [
+        "getCase",
+        "listCaseSources"
+      ],
+      "reason": "the panel's case page: journal, sources, plans; API v1 reads the same case without names, titles or guests' words (owner 2026-11-29)",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_event": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "writes a line of a case's journal; called inside the case functions, execute revoked from every role",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_guard": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "the office check of the case functions, execute revoked from every role",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_level": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "a case's urgency from its tasks and category; called inside the case functions",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_on_problem": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "a task's way into its case, from the triggers; execute revoked from every role",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_on_step": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "a plan step's way into its case, from the triggers; execute revoked from every role",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_problem_key": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "the key (theme or category) of a task's case; called inside the case functions",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_refresh": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "re-reads a case's state from what it holds; called inside the case functions and the night",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_row": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "a case as the panel lists it; read inside the panel and API functions, execute revoked from every role",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_rules": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "the numbers of the case rules; read inside the case functions (docs/property-cases.md)",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_same_item": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "whether a broad theme's task is the same item (room, category); called inside the case functions",
       "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_case_signal_days": {
+      "status": "internal",
+      "reason": "the days of a case's signals with their precision; read inside property_case_row",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "property_case_source_rows": {
+      "status": "internal",
+      "reason": "the sources of a case; read inside the panel and API functions",
+      "defined_in": "20261129120000_property_case_sources.sql"
     },
     "property_case_stays": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "stays of a house between two days; called inside the case functions",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_stuck": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "why a case waits too long; read inside the case functions",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_take": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "takes the units of a key into its case; called inside the case functions and the night",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_units": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "the signals and work of a key; called inside the case functions",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_watch_plan": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "pure rule: the days and stays of a watch; read inside the case functions",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_work": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "a case's work and its proof; called inside the case functions",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_cases_of_place": {
-      "status": "internal",
-      "reason": "этап 1, внутренний",
+      "status": "exposed",
+      "scope": "quality:read",
+      "operations": [
+        "listCases"
+      ],
+      "reason": "the panel's cases of a place; API v1 lists cases with filters, a property among them (owner 2026-11-29)",
       "defined_in": "20261128130000_property_cases.sql"
+    },
+    "property_cases_overview": {
+      "status": "exposed",
+      "scope": "quality:read",
+      "operations": [
+        "listCases"
+      ],
+      "reason": "the overview's current cases of every place (chips, tiles, the filter); API v1 lists the same cases (owner 2026-11-29)",
+      "defined_in": "20261129120000_property_case_sources.sql"
     },
     "property_cases_problem_trigger": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "trigger: a task moves its case",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_cases_problems_trigger": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "trigger: a theme of a task moves its case",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_cases_start": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "the company's start of the cases (a one-off, by the owner's word); execute revoked from every role",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_cases_steps_trigger": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "trigger: a plan step moves its case",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_cases_sweep": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "the nightly pass over the cases (job refresh-property-cases); execute revoked from every role",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_cases_tasks_trigger": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "trigger: a task's repair work moves its case",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_checklist_snapshot": {
@@ -1634,6 +1796,11 @@
       "reason": "push plumbing: constant of the push queue and sender",
       "defined_in": "20260928100000_push_recipients.sql"
     },
+    "quality_area_scores": {
+      "status": "internal",
+      "reason": "reviews' scores by house and area; read inside quality_theme_board",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
     "quality_areas": {
       "status": "internal",
       "reason": "the panel read of problem areas; the public resource comes with stage 6 of the plan",
@@ -1674,25 +1841,88 @@
       "reason": "internal helper of the panel reads",
       "defined_in": "20261106120000_property_quality.sql"
     },
+    "quality_priority_weights": {
+      "status": "internal",
+      "reason": "the weights of the priority, written once; read inside the priority and the panel answer",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "quality_review_aspects": {
+      "status": "internal",
+      "reason": "a review's scores of an area's aspects; read inside the source builders",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
     "quality_settled_to": {
       "status": "internal",
       "reason": "internal helper of the panel reads",
       "defined_in": "20261106120000_property_quality.sql"
+    },
+    "quality_source_finding": {
+      "status": "internal",
+      "reason": "the reader's card of a review or chat about a theme; read inside the source builders",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "quality_source_lift": {
+      "status": "internal",
+      "reason": "pure helper: a source's task, room and category under the same keys",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "quality_source_review_json": {
+      "status": "internal",
+      "reason": "a review as a source shows it; read inside the source builders",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "quality_source_task_json": {
+      "status": "internal",
+      "reason": "a task as a source shows it; read inside the source builders",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "quality_theme_board": {
+      "status": "internal",
+      "reason": "a theme at each house with its priority; read inside the panel and API functions",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "quality_theme_places": {
+      "status": "exposed",
+      "scope": "quality:read",
+      "operations": [
+        "listQualityThemes"
+      ],
+      "reason": "the panel's page of a portfolio theme: its houses with the priority; API v1 lists the themes with the same houses and priority (owner 2026-11-29)",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "quality_theme_priority": {
+      "status": "internal",
+      "reason": "a theme's priority at a house; read inside quality_theme_board",
+      "defined_in": "20261129120000_property_case_sources.sql"
     },
     "quality_theme_rows": {
       "status": "internal",
       "reason": "internal helper of the panel reads",
       "defined_in": "20261106120000_property_quality.sql"
     },
-    "queue_polled_conversations": {
+    "quality_theme_source_rows": {
       "status": "internal",
-      "reason": "Guest chats (docs/guest-chats.md), behind a switch: the hourly poll's conversations join the queue; the job's own.",
-      "defined_in": "20261110120000_guest_chats.sql"
+      "reason": "the sources of a theme; read inside the panel and API functions",
+      "defined_in": "20261129120000_property_case_sources.sql"
+    },
+    "quality_theme_sources": {
+      "status": "exposed",
+      "scope": "quality:read",
+      "operations": [
+        "listQualitySources"
+      ],
+      "reason": "the panel's sources of a theme at a place or across the portfolio; API v1 serves them as metadata only (owner 2026-11-29)",
+      "defined_in": "20261129120000_property_case_sources.sql"
     },
     "queue_orphaned_media": {
       "status": "internal",
       "reason": "trigger: the file of a task_media row deleted before its purge waits in raw.task_media_orphans for purge-task-media; no client calls it",
       "defined_in": "20261126150000_archive_purge.sql"
+    },
+    "queue_polled_conversations": {
+      "status": "internal",
+      "reason": "Guest chats (docs/guest-chats.md), behind a switch: the hourly poll's conversations join the queue; the job's own.",
+      "defined_in": "20261110120000_guest_chats.sql"
     },
     "record_push_receipts": {
       "status": "internal",
@@ -1731,7 +1961,7 @@
     },
     "refresh_review_cleaning_links": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "the night's second look at links not closed yet; execute revoked from every role",
       "defined_in": "20261128120000_review_cleaning_links.sql"
     },
     "register_push_token": {
@@ -1896,8 +2126,13 @@
     },
     "review_score_is_bad": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "pure rule: a bad aspect score (Airbnb 3 stars and less, Booking 5 and less)",
       "defined_in": "20261128120000_review_cleaning_links.sql"
+    },
+    "review_score_is_top": {
+      "status": "internal",
+      "reason": "pure rule: the top aspect score (10 of 2 to 10)",
+      "defined_in": "20261129120000_property_case_sources.sql"
     },
     "review_supply_request": {
       "status": "planned",
@@ -2687,18 +2922,32 @@
       ]
     },
     "property_case_events": {
-      "status": "internal",
-      "reason": "этап 1, внутренний",
+      "status": "exposed",
+      "scope": "quality:read",
+      "operations": [
+        "getCase"
+      ],
+      "reason": "a case's journal (codes and ids, never words); API v1 answers it within getCase (owner 2026-11-29)",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_case_links": {
-      "status": "internal",
-      "reason": "этап 1, внутренний",
+      "status": "exposed",
+      "scope": "quality:read",
+      "operations": [
+        "getCase",
+        "listCaseSources"
+      ],
+      "reason": "what a case holds; API v1 answers it as metadata sources (owner 2026-11-29)",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_cases": {
-      "status": "internal",
-      "reason": "этап 1, внутренний",
+      "status": "exposed",
+      "scope": "quality:read",
+      "operations": [
+        "listCases",
+        "getCase"
+      ],
+      "reason": "cases of property quality; API v1 reads them without names or office comments (owner 2026-11-29)",
       "defined_in": "20261128130000_property_cases.sql"
     },
     "property_cleaners": {
@@ -2769,7 +3018,7 @@
     },
     "review_cleaning_links": {
       "status": "internal",
-      "reason": "этап 1, внутренний",
+      "reason": "the link of a review to the cleaning before its stay: managers and admins in the panel only, never through API v1 (privacy, docs/property-cases.md §5)",
       "defined_in": "20261128120000_review_cleaning_links.sql"
     },
     "signal_feedback": {

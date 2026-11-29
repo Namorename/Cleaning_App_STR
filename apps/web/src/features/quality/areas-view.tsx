@@ -11,7 +11,13 @@ import { formatShortDay } from '@/lib/format-date';
 import { useAddressState } from '@/lib/use-address-state';
 import { useLanguage } from '@/lib/use-language';
 
-import { qualityHref, qualityPlaceHref, readQualityWindow, writeQualityWindow } from './address';
+import {
+  qualityHref,
+  qualityPlaceThemeHref,
+  qualityThemeHref,
+  readQualityWindow,
+  writeQualityWindow,
+} from './address';
 import {
   areasOf,
   type AreaPlace,
@@ -42,11 +48,20 @@ function MemberLine({ line }: { line: AreaPlaceLine }) {
   );
 }
 
-function AreaPlaceItem({ place, window }: { place: AreaPlace; window: QualityWindow }) {
+/** A place of an area: it opens the area's theme there — its sources and its case. */
+function AreaPlaceItem({
+  place,
+  theme,
+  window,
+}: {
+  place: AreaPlace;
+  theme: string;
+  window: QualityWindow;
+}) {
   return (
     <li className="flex min-w-0 flex-col">
       <Link
-        href={qualityPlaceHref(place.id, window)}
+        href={qualityPlaceThemeHref(place.id, theme, window)}
         className="font-medium break-words underline-offset-4 hover:underline"
       >
         {place.name}
@@ -72,7 +87,11 @@ function AreaItem({ row, window }: { row: AreaRow; window: QualityWindow }) {
         className="flex min-w-0 flex-col gap-2 rounded-xl bg-card p-4 ring-1 ring-foreground/10"
       >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className="text-base font-semibold break-words">{name}</h2>
+          <h2 className="text-base font-semibold break-words">
+            <Link href={qualityThemeHref(row.theme)} className="underline-offset-4 hover:underline">
+              {name}
+            </Link>
+          </h2>
           <span className="text-sm text-muted-foreground">
             {t('panel.quality.areas.places', { count: places.length })}
           </span>
@@ -81,7 +100,7 @@ function AreaItem({ row, window }: { row: AreaRow; window: QualityWindow }) {
         {line === null ? null : <SettledCaption settledTo={line.settledTo} />}
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {places.map((place) => (
-            <AreaPlaceItem key={place.id} place={place} window={window} />
+            <AreaPlaceItem key={place.id} place={place} theme={row.theme} window={window} />
           ))}
         </ul>
       </section>

@@ -5,27 +5,30 @@ import Link from 'next/link';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Hint } from '@/components/hint';
 import { LabelledField } from '@/components/labelled-field';
 import { PageHeader } from '@/components/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { buttonVariants } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
-import { Switch } from '@/components/ui/switch';
 import { formatNumber } from '@/features/analytics/format';
 import { formatDay } from '@/lib/format-date';
 import { useAddressState } from '@/lib/use-address-state';
 import { useLanguage } from '@/lib/use-language';
 
 import {
+  QUALITY_SHOWS,
   qualityAreasHref,
   readQualityAddress,
   writeQualityAddress,
   type QualityAddress,
+  type QualityShow,
 } from './address';
 import { ReadingBand, ShortWindowBand, StaysBand } from './bands';
 import { PlacesTable } from './places-table';
 import type { QualityOverview } from './schema';
 import { ScopeBlock } from './scope-block';
+import { useCasesOverview } from './sources/use-sources';
 import { staysFromOf } from './theme-model';
 import { PortfolioTiles } from './tiles';
 import { useQualityOverview } from './use-quality';
@@ -37,12 +40,15 @@ interface FiltersProps {
   cities: readonly string[];
   /** The city the screen is narrowed to: one the address names and the answer has. */
   city: string | null;
+  /** The cases are started: «Показать» reads them, and offers the stuck ones. */
+  started: boolean;
   onChange: (next: QualityAddress) => void;
 }
 
-function Filters({ address, cities, city, onChange }: FiltersProps) {
+function Filters({ address, cities, city, started, onChange }: FiltersProps) {
   const { t } = useTranslation();
   const id = useId();
+  const showId = useId();
 
   return (
     <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
@@ -63,13 +69,32 @@ function Filters({ address, cities, city, onChange }: FiltersProps) {
           </NativeSelect>
         </LabelledField>
       )}
-      <label className="flex min-h-11 items-center gap-2 text-sm">
-        <Switch
-          checked={address.onlyNew}
-          onCheckedChange={(onlyNew) => onChange({ ...address, onlyNew })}
+      <div className="flex items-end gap-2">
+        <LabelledField id={showId} label={t('panel.quality.filters.show.label')}>
+          <NativeSelect
+            id={showId}
+            className="h-11 max-w-full"
+            value={address.show}
+            onChange={(event) => onChange({ ...address, show: event.target.value as QualityShow })}
+          >
+            {/* «Зависшие» exist only with the cases; a link that asks for them keeps its option. */}
+            {QUALITY_SHOWS.filter(
+              (show) => started || show !== 'stuck' || address.show === 'stuck',
+            ).map((show) => (
+              <option key={show} value={show}>
+                {t(`panel.quality.filters.show.${show}`)}
+              </option>
+            ))}
+          </NativeSelect>
+        </LabelledField>
+        <Hint
+          className="mb-3"
+          label={t('panel.quality.filters.show.label')}
+          text={t(
+            started ? 'panel.quality.filters.show.hint' : 'panel.quality.filters.show.hintThemes',
+          )}
         />
-        {t('panel.quality.filters.onlyNew')}
-      </label>
+      </div>
     </div>
   );
 }
@@ -107,8 +132,11 @@ interface OverviewProps {
 function Overview({ data, address, onChange }: OverviewProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const view = overviewOf(data, address);
+  // The overview stands without the cases: until they are read, the themes' states speak.
+  const cases = useCasesOverview().data;
+  const view = overviewOf(data, address, cases);
   const { city, group } = view;
+  const started = view.tiles.cases !== null;
   const ratingNote =
     data.grain === 'week'
       ? t('panel.quality.rating.threeMonths', { from: formatDay(data.rating_from, language) })
@@ -120,14 +148,35 @@ function Overview({ data, address, onChange }: OverviewProps) {
       <ReadingBand reading={view.reading} />
       <StaysBand coverage={view.coverage} loadedFrom={staysFromOf(data)} />
       <ShortWindowBand grain={data.grain} />
-      <Filters address={address} cities={view.cities} city={city} onChange={onChange} />
-      <PortfolioTiles tiles={view.tiles} ratingNote={ratingNote} />
+      <Filters
+        address={address}
+        cities={view.cities}
+        city={city}
+        started={started}
+        onChange={onChange}
+      />
+      <PortfolioTiles
+        tiles={view.tiles}
+        ratingNote={ratingNote}
+        show={address.show}
+        onShow={(show) => onChange({ ...address, show })}
+      />
       <EmptyWindow view={view} />
       {view.portfolio.hasThemes ? (
-        <ScopeBlock title={t('panel.quality.scope.portfolio')} scope={view.portfolio} />
+        <ScopeBlock
+          title={t('panel.quality.scope.portfolio')}
+          scope={view.portfolio}
+          window={address.window}
+          city={null}
+        />
       ) : null}
       {group === null ? null : (
-        <ScopeBlock title={t('panel.quality.scope.group', { city })} scope={group} />
+        <ScopeBlock
+          title={t('panel.quality.scope.group', { city })}
+          scope={group}
+          window={address.window}
+          city={city}
+        />
       )}
       {city !== null && group === null ? (
         <EmptyState>
@@ -135,7 +184,13 @@ function Overview({ data, address, onChange }: OverviewProps) {
         </EmptyState>
       ) : null}
       {view.empty === 'no_places' ? null : (
-        <PlacesTable rows={view.rows} window={data.window} showsCity={data.city_groups} />
+        <PlacesTable
+          rows={view.rows}
+          window={data.window}
+          showsCity={data.city_groups}
+          started={started}
+          show={address.show}
+        />
       )}
     </>
   );

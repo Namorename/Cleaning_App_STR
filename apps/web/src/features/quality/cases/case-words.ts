@@ -2,7 +2,12 @@ import { dayOfInstant, type Language, type Tone } from '@str-ops/shared';
 
 import { formatShortDay } from '@/lib/format-date';
 
+import { formatSignalDay } from '../sources/source-words';
+
 import type { CaseDetail, CaseEvent, CaseLink, CaseRow, CaseState } from './schema';
+
+/** A task someone still holds: a resolved or cancelled one names nobody in work. */
+const OPEN_TASK_STATUSES: ReadonlySet<string> = new Set(['open', 'assigned', 'in_progress']);
 
 /**
  * The words of a case, as pure functions of the case and a translator (no React): its name, the
@@ -56,13 +61,21 @@ export function caseNextLine(
   const short = (day: string) => formatShortDay(day, language);
   switch (row.state) {
     case 'new':
-      return t('panel.quality.cases.next.new', { signals: row.signals });
-    case 'returned':
-      return t('panel.quality.cases.next.returned');
-    case 'in_work':
-      return t('panel.quality.cases.next.in_work', {
-        date: short(dayOf(row.first_action_at ?? row.opened_at)),
+      return t('panel.quality.cases.next.new', {
+        count: row.signals,
+        first: formatSignalDay(row.first_signal, t, language) ?? short(row.first_signal_on),
       });
+    case 'returned':
+      return t('panel.quality.cases.next.returned', { returns: row.returns });
+    case 'in_work': {
+      const date = short(dayOf(row.first_action_at ?? row.opened_at));
+      const who = row.work_items.find(
+        (task) => task.assignee_name !== null && OPEN_TASK_STATUSES.has(task.status),
+      )?.assignee_name;
+      return who === undefined || who === null
+        ? t('panel.quality.cases.next.inWorkNobody', { date })
+        : t('panel.quality.cases.next.in_work', { who, date });
+    }
     case 'watching': {
       const needed = row.watch_stays_needed ?? 0;
       const seen = row.watch_stays_seen;

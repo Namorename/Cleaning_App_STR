@@ -246,6 +246,8 @@ tags:
     description: The company's settings.
   - name: Boards
     description: The managers' own boards, their columns and cards.
+  - name: Quality
+    description: Property quality — cases, the themes of each property, and where each signal came from, as metadata.
 paths:
   /v1/me:
     get:
@@ -993,6 +995,406 @@ paths:
         "422": { $ref: "#/components/responses/Unprocessable" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "500": { $ref: "#/components/responses/InternalError" }
+  /v1/cases:
+    get:
+      operationId: listCases
+      tags: [Quality]
+      summary: List cases
+      description: |
+        The cases of property quality: a house and a theme (or a catalogue category bound to no
+        theme), followed from its first signal until it is resolved. Oldest first (`opened_at`, then
+        `id`). Without `state` or `include_closed`, the current open ones: `new`, `in_work`,
+        `watching` (fixed; the system waits for days and stays without a new signal) and `returned`.
+        `stuck=true` keeps those waiting too long; `stuck` says why. A key limited to some
+        properties reads the cases of their houses alone. People come as ids; nothing a guest
+        wrote is ever answered.
+      x-woom-scope: quality:read
+      parameters:
+        - name: property_id
+          in: query
+          description: A house, or one of its rooms (then its house's cases).
+          schema: { type: integer, minimum: 1 }
+        - name: area
+          in: query
+          schema: { type: string, enum: [cleanliness, tech, checkin, comfort] }
+        - name: state
+          in: query
+          description: One or more of `new`, `in_work`, `watching`, `resolved`, `returned`, `accepted`, `dismissed`.
+          schema: { type: string, example: returned }
+        - name: stuck
+          in: query
+          description: Only the cases waiting too long (true), or only the others (false).
+          schema: { type: boolean }
+        - name: theme
+          in: query
+          description: A theme code, as `listQualityThemes` names it.
+          schema: { type: string, maxLength: 40, example: wifi }
+        - name: include_closed
+          in: query
+          description: Every case, resolved and decided ones and the earlier cases of a theme too.
+          schema: { type: boolean, default: false }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of cases.
+          x-woom-headers: common
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data, next_cursor]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Case" } }
+                  next_cursor: { $ref: "#/components/schemas/NextCursor" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/cases/{id}:
+    get:
+      operationId: getCase
+      tags: [Quality]
+      summary: Get a case
+      description: |
+        A case with its journal (event kinds, times, ids and numbers, never words), its sources
+        (what it holds: reviews, guests' messages, tasks, cleaners' comments, plan steps, as
+        metadata) and the plans of its house that hold a step of its theme.
+      x-woom-scope: quality:read
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+      responses:
+        "200":
+          description: The case.
+          x-woom-headers: common
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/CaseDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/cases/{id}/sources:
+    get:
+      operationId: listCaseSources
+      tags: [Quality]
+      summary: List a case's sources
+      description: |
+        What a case holds, the newest first: each source's kind, channel, day (a review keeps only
+        its month, a guest's message its week), aspect scores, theme, urgency, what exactly (the
+        reader's subject, the category, the room) and the ids of our own task, cleaning and plan
+        step. Never a guest's words, a title or a name. Every source at once, so `next_cursor` is
+        always null.
+      x-woom-scope: quality:read
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+        - name: kind
+          in: query
+          description: One or more of `review`, `message`, `task`, `comment`, `step`.
+          schema: { type: string, example: review }
+        - name: channel
+          in: query
+          description: One or more of `airbnb`, `booking`, `vrbo`, `direct`, `google`, `other`.
+          schema: { type: string, example: booking }
+      responses:
+        "200":
+          description: The case's sources.
+          x-woom-headers: common
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data, next_cursor]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/QualitySource" } }
+                  next_cursor: { type: "null" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/quality/themes:
+    get:
+      operationId: listQualityThemes
+      tags: [Quality]
+      summary: List quality themes by property
+      description: |
+        The themes said of the properties in 12 months, the most said first, each with its houses:
+        signals of 90 days and of 12 months by kind, the last signal, the reviews' scores of the
+        theme's aspects (how many bad, how many top), the current case and the priority. The
+        priority is a sum anyone can recount: a critical task or category of the theme in 90 days, or an
+        open critical case, 4 (else an urgent signal 2), each signal of 90 days 1 (at most 10), each return of the case 2,
+        a share of bad scores above the portfolio's (on at least 3 rated reviews) 3, a stuck case 3;
+        `priority.parts` gives each part. One theme by `theme`; one house by `property_id` (that
+        house's quality, theme by theme). Every theme at once, so `next_cursor` is always null.
+      x-woom-scope: quality:read
+      parameters:
+        - name: theme
+          in: query
+          schema: { type: string, maxLength: 40, example: wifi }
+        - name: property_id
+          in: query
+          description: A house, or one of its rooms (then its house).
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: The themes.
+          x-woom-headers: common
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data, next_cursor]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/QualityTheme" } }
+                  next_cursor: { type: "null" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/quality/sources:
+    get:
+      operationId: listQualitySources
+      tags: [Quality]
+      summary: List a theme's sources
+      description: |
+        The sources of a theme, at every house or at one by `property_id`, in a window (12 months
+        unless `window` says otherwise), the newest first: the ones `listQualityThemes` counts. The
+        same rows as a case's sources, without the link. A key limited to some properties reads
+        their houses alone.
+      x-woom-scope: quality:read
+      parameters:
+        - name: theme
+          in: query
+          required: true
+          schema: { type: string, maxLength: 40, example: tv }
+        - name: property_id
+          in: query
+          description: A house, or one of its rooms (then its house).
+          schema: { type: integer, minimum: 1 }
+        - name: window
+          in: query
+          schema: { type: string, enum: ["14d", "1m", "3m", "6m", "12m"], default: "12m" }
+        - name: kind
+          in: query
+          description: One or more of `review`, `message`, `task`, `comment`.
+          schema: { type: string, example: review }
+        - name: channel
+          in: query
+          description: One or more of `airbnb`, `booking`, `vrbo`, `direct`, `google`, `other`.
+          schema: { type: string, example: airbnb }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of sources.
+          x-woom-headers: common
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data, next_cursor]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/QualitySource" } }
+                  next_cursor: { $ref: "#/components/schemas/NextCursor" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/cases/{id}/decide:
+    post:
+      operationId: decideCase
+      tags: [Quality]
+      summary: Decide on a case
+      description: |
+        The office's decision on a case, as the panel takes it, in the name of the admin who made
+        the key: `accept` without a fix (a `reason` of acceptance and a `review_on` day after
+        today), `dismiss` (a `reason` of dismissal), `reopen` (back into work; it counts as a
+        return) or `extend` the watch of a case on watch by `days` (1 to 60). A case whose state
+        does not take the decision now is `409 conflict`; a missing reason or a bad day is
+        `422 rejected`.
+      x-woom-scope: quality:decide
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DecideCaseRequest" }
+            example:
+              action: accept
+              reason: planned_later
+              review_on: "2027-01-15"
+      responses:
+        "200":
+          description: The case as it is now.
+          x-woom-headers: write
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/CaseDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/cases/{id}/link-task:
+    post:
+      operationId: linkCaseTask
+      tags: [Quality]
+      summary: Link a task to a case
+      description: |
+        Links a task of the case's house to the case by hand, in the name of the admin who made the
+        key; the task leaves any other case that held it. A link made by hand stands: the night
+        never changes it. A task of another house is `422 rejected`.
+      x-woom-scope: quality:decide
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CaseTaskRequest" }
+            example:
+              task_id: 6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12
+      responses:
+        "200":
+          description: The case as it is now.
+          x-woom-headers: write
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/CaseDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/cases/{id}/unlink-task:
+    post:
+      operationId: unlinkCaseTask
+      tags: [Quality]
+      summary: Unlink a task from a case
+      description: |
+        Takes a task out of a case by hand, in the name of the admin who made the key: the night
+        never links it back. A second unlink changes nothing.
+      x-woom-scope: quality:decide
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CaseTaskRequest" }
+            example:
+              task_id: 6f8d2c1e-5b7a-4e3f-9a10-2b4c6d8e0f12
+      responses:
+        "200":
+          description: The case as it is now.
+          x-woom-headers: write
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/CaseDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /v1/cases/{id}/tasks:
+    post:
+      operationId: createCaseTask
+      tags: [Quality]
+      summary: Create a task from a case
+      description: |
+        Makes a task from a case, the way the panel does, in the name of the admin who made the key:
+        on the case's house, with the case's category unless `category_id` names another, the case's
+        theme set by hand, and linked to the case by hand. When a category applies, the category names
+        the task and sets its urgency (as in the panel): `title` and `priority` are then not used. Needs
+        `tasks:create` besides `quality:decide`. A case that is no longer the current one of its theme
+        is `409 conflict`.
+      x-woom-scope: quality:decide
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCaseTaskRequest" }
+            example:
+              title: Check the router in the living room
+              priority: high
+              due_on: "2026-12-02"
+      responses:
+        "201":
+          description: The new task's id and the case.
+          x-woom-headers: write
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/CaseTaskCreated" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalError" }
 components:
   securitySchemes:
     bearerAuth:
@@ -1580,3 +1982,339 @@ components:
           description: The card's checklist, in order — up to 100 steps of 1 to 500 characters each.
           maxItems: 100
           items: { type: string, minLength: 1, maxLength: 500 }
+    SignalDay:
+      type: [object, "null"]
+      additionalProperties: false
+      required: [on, precision]
+      description: A day as exactly as it is kept — a review keeps only its month, a guest's message its week for 90 days.
+      properties:
+        on: { $ref: "#/components/schemas/Day" }
+        precision: { type: string, enum: [day, week, month], description: "`on` is the day, the Monday of the week, or the first of the month." }
+    CaseStuck:
+      type: [object, "null"]
+      additionalProperties: false
+      required: [reason, level, since, hours, returns, review_on]
+      description: Why a case waits too long; null when it does not.
+      properties:
+        reason: { type: string, enum: [overdue, no_action, no_movement, long_watch, returns, review_due], description: "Nobody took it (no_action), no movement of its work (no_movement), its task's day has passed (overdue), its watch has gone long (long_watch), it came back twice or more (returns), its review day has come (review_due)." }
+        level: { type: string, enum: [critical, high, normal, low] }
+        since: { $ref: "#/components/schemas/NullableTimestamp" }
+        hours: { type: [integer, "null"], description: "The hours it may wait at its level." }
+        returns: { type: [integer, "null"] }
+        review_on: { $ref: "#/components/schemas/NullableDay" }
+    Case:
+      type: object
+      additionalProperties: false
+      required: [id, property_id, theme, category_id, area, state, is_current, severity, critical, opened_at, opened_by_rule, first_signal, last_signal, signals, signals_by_kind, work, open_work, first_action_at, fixed_at, fix_evidence, watch_until, watch_days, watch_stays_needed, watch_stays_seen, watch_extended, resolved_at, resolved_note, returns, last_returned_at, decision_reason, decided_at, decided_by, review_on, stuck, backfill, created_at, updated_at]
+      description: |
+        A case: a house and a theme (or a catalogue category bound to no theme) and what became of it.
+        `new` — signals, nobody at work on it; `in_work` — a linked task has a person; `watching` —
+        fixed, waiting until `watch_until` and `watch_stays_needed` stays without a new signal;
+        `resolved`; `returned` — a new signal while watched or within 90 days of resolved;
+        `accepted` without a fix and `dismissed` are the office's decisions.
+      properties:
+        id: { type: string, format: uuid }
+        property_id: { type: integer, description: "The house (a listing that is no room)." }
+        theme: { type: [string, "null"], description: "The theme code; null for a case of a catalogue category." }
+        category_id: { type: [string, "null"], format: uuid }
+        area: { type: string, enum: [cleanliness, tech, checkin, comfort] }
+        state: { type: string, enum: [new, in_work, watching, resolved, returned, accepted, dismissed] }
+        is_current: { type: boolean, description: "The case new signals of its theme join; an earlier one is history." }
+        severity: { type: string, enum: [low, normal, high] }
+        critical: { type: boolean }
+        opened_at: { $ref: "#/components/schemas/Timestamp" }
+        opened_by_rule: { type: string, enum: [task, chat, review, repeat, area, clean_scores], description: "What opened it: a staff task, an urgent guest's message, an urgent review, a second signal in 90 days, a theme of the house's area, two bad cleanliness scores in 30 days." }
+        first_signal: { $ref: "#/components/schemas/SignalDay" }
+        last_signal: { $ref: "#/components/schemas/SignalDay" }
+        signals: { type: integer, minimum: 0 }
+        signals_by_kind:
+          type: object
+          additionalProperties: false
+          required: [review, score, message, task, comment]
+          description: Signals by source; `score` is a review counted by a bad score of the case's aspects alone.
+          properties:
+            review: { type: integer, minimum: 0 }
+            score: { type: integer, minimum: 0 }
+            message: { type: integer, minimum: 0 }
+            task: { type: integer, minimum: 0 }
+            comment: { type: integer, minimum: 0 }
+        work: { type: integer, minimum: 0, description: "Tasks and plan steps linked as work." }
+        open_work: { type: integer, minimum: 0 }
+        first_action_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        fixed_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        fix_evidence: { type: [string, "null"], enum: [confirmed, no_photo, office_only, null], description: "With photos of the work, without, or closed by the office with nobody else." }
+        watch_until: { $ref: "#/components/schemas/NullableDay" }
+        watch_days: { type: [integer, "null"] }
+        watch_stays_needed: { type: [integer, "null"] }
+        watch_stays_seen: { type: integer, minimum: 0 }
+        watch_extended: { type: boolean }
+        resolved_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        resolved_note: { type: [string, "null"], enum: [ok, few_stays, manual, null], description: "few_stays: the 60 days passed with fewer stays than asked." }
+        returns: { type: integer, minimum: 0 }
+        last_returned_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        decision_reason: { type: [string, "null"], enum: [outside_control, planned_later, property_feature, settled_with_guest, false_signal, not_this_property, duplicate, not_quality, automation_wrong, null] }
+        decided_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        decided_by: { type: [string, "null"], format: uuid }
+        review_on: { $ref: "#/components/schemas/NullableDay" }
+        stuck: { $ref: "#/components/schemas/CaseStuck" }
+        backfill: { type: boolean, description: "Found by the first load from the history, not live." }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+        updated_at: { $ref: "#/components/schemas/Timestamp" }
+    CaseEvent:
+      type: object
+      additionalProperties: false
+      required: [id, kind, at, actor_id, backfill, params]
+      properties:
+        id: { type: integer }
+        kind: { type: string, enum: [opened, signal, returned, work_linked, work_unlinked, work_assigned, work_cancelled, fixed, watch_started, stay_passed, watch_extended, resolved, accepted, dismissed, reopened, state_set] }
+        at: { $ref: "#/components/schemas/Timestamp" }
+        actor_id: { type: [string, "null"], format: uuid }
+        backfill: { type: boolean }
+        params:
+          type: object
+          additionalProperties: false
+          description: "Codes, numbers and the ids of our own records, by the event's kind; never words, never a guest's review or the day of a stay."
+          properties:
+            rule: { type: string, description: "opened: the rule that opened the case." }
+            unit: { type: string, enum: [review, score, message, comment, task, step], description: "signal, returned: what came in." }
+            problem_id: { type: string, format: uuid, description: "The task the event is about." }
+            plan_step_id: { type: string, format: uuid }
+            to_case: { type: string, format: uuid, description: "work_linked: the case a task was moved to." }
+            by: { type: string, enum: [hand, key, stays], description: "Who or what did it: the office, a decision key, the stays counted." }
+            from: { type: string, description: "The state before." }
+            to: { type: string, description: "The state after." }
+            reason: { type: string, description: "The office's reason, a code." }
+            review_on: { $ref: "#/components/schemas/Day" }
+            evidence: { type: string, enum: [confirmed, no_photo, office_only] }
+            photos: { type: integer, minimum: 0 }
+            closed_how: { type: string }
+            days: { type: integer }
+            stays: { type: integer, minimum: 0 }
+            until: { $ref: "#/components/schemas/Day" }
+            doubled: { type: boolean, description: "The watch doubled: the fix has no photo." }
+            after_return: { type: boolean }
+            seen: { type: integer, minimum: 0, description: "Stays passed since the fix." }
+            needed: { type: integer, minimum: 0 }
+            returns: { type: integer, minimum: 0 }
+            note: { type: string, enum: [ok, few_stays], description: "resolved: how the watch ended." }
+    QualitySource:
+      type: object
+      additionalProperties: false
+      required: [id, kind, by_score, property_id, room_id, channel, on, precision, theme, severity, critical, rating, aspects, subject, finding_kind, category_id, task_id, task_status, cleaning_id, plan_id, plan_step_id, step_kind, link]
+      description: Where a signal or a piece of work came from, as metadata. Never a guest's words, a title or a name.
+      properties:
+        id: { type: string, description: "Stable for this source." }
+        kind: { type: string, enum: [review, message, task, comment, step], description: "A guest's review, a guest's message, a task of ours, a cleaner's comment, a plan step." }
+        by_score: { type: boolean, description: "A review counted by a bad score of the case's aspects, not by a label." }
+        property_id: { type: integer, description: "The house." }
+        room_id: { type: [integer, "null"] }
+        channel: { type: [string, "null"], enum: [airbnb, booking, vrbo, direct, google, other, null] }
+        on: { $ref: "#/components/schemas/Day" }
+        precision: { type: string, enum: [day, week, month], description: "A review keeps only its month." }
+        theme: { type: [string, "null"] }
+        severity: { type: [string, "null"], enum: [low, normal, high, null] }
+        critical: { type: boolean }
+        rating: { type: [number, "null"], description: "A review's overall rating." }
+        aspects: { type: object, description: "A review's scores of the theme's aspects, 2 to 10." }
+        subject: { type: [string, "null"], description: "What exactly, as the reader of the review or chat named it (furniture, internet_tv, …)." }
+        finding_kind: { type: [string, "null"] }
+        category_id: { type: [string, "null"], format: uuid }
+        task_id: { type: [string, "null"], format: uuid, description: "Our task: the source itself, or the one made of a guest's signal." }
+        task_status: { type: [string, "null"], enum: [open, assigned, in_progress, resolved, cancelled, null] }
+        cleaning_id: { type: [string, "null"], format: uuid, description: "The cleaning a comment was written in." }
+        plan_id: { type: [string, "null"], format: uuid }
+        plan_step_id: { type: [string, "null"], format: uuid }
+        step_kind: { type: [string, "null"], enum: [repair, inspection, purchase, decision, null] }
+        link:
+          type: [object, "null"]
+          additionalProperties: false
+          required: [source, excluded, caused_return, is_signal, is_work]
+          description: A case's source only — how it is linked.
+          properties:
+            source: { type: string, enum: [auto, manual], description: "By the rules, or by the office (which the night never changes)." }
+            excluded: { type: boolean, description: "Taken out by the office." }
+            caused_return: { type: boolean }
+            is_signal: { type: boolean }
+            is_work: { type: boolean }
+    CasePlanStep:
+      type: object
+      additionalProperties: false
+      required: [id, kind, title, assignee_id, due_on, launched_at, decided_at, task_id]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [repair, inspection, purchase, decision] }
+        title: { type: string, description: "Door codes masked (••••)." }
+        assignee_id: { type: [string, "null"], format: uuid }
+        due_on: { $ref: "#/components/schemas/NullableDay" }
+        launched_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        decided_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        task_id: { type: [string, "null"], format: uuid, description: "The task a launched repair step made or leans on." }
+    CasePlan:
+      type: object
+      additionalProperties: false
+      required: [id, title, status, launched_at, created_at, steps]
+      description: A plan of the house, with its steps of the case's theme.
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, description: "Door codes masked (••••)." }
+        status: { type: string, enum: [draft, launched, cancelled] }
+        launched_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+        steps: { type: array, items: { $ref: "#/components/schemas/CasePlanStep" } }
+    CaseDetail:
+      type: object
+      additionalProperties: false
+      required: [id, property_id, theme, category_id, area, state, is_current, severity, critical, opened_at, opened_by_rule, first_signal, last_signal, signals, signals_by_kind, work, open_work, first_action_at, fixed_at, fix_evidence, watch_until, watch_days, watch_stays_needed, watch_stays_seen, watch_extended, resolved_at, resolved_note, returns, last_returned_at, decision_reason, decided_at, decided_by, review_on, stuck, backfill, created_at, updated_at, events, sources, plans]
+      description: A case with its journal, its sources and the plans of its house that hold a step of its theme.
+      properties:
+        id: { type: string, format: uuid }
+        property_id: { type: integer, description: "The house (a listing that is no room)." }
+        theme: { type: [string, "null"], description: "The theme code; null for a case of a catalogue category." }
+        category_id: { type: [string, "null"], format: uuid }
+        area: { type: string, enum: [cleanliness, tech, checkin, comfort] }
+        state: { type: string, enum: [new, in_work, watching, resolved, returned, accepted, dismissed] }
+        is_current: { type: boolean, description: "The case new signals of its theme join; an earlier one is history." }
+        severity: { type: string, enum: [low, normal, high] }
+        critical: { type: boolean }
+        opened_at: { $ref: "#/components/schemas/Timestamp" }
+        opened_by_rule: { type: string, enum: [task, chat, review, repeat, area, clean_scores], description: "What opened it: a staff task, an urgent guest's message, an urgent review, a second signal in 90 days, a theme of the house's area, two bad cleanliness scores in 30 days." }
+        first_signal: { $ref: "#/components/schemas/SignalDay" }
+        last_signal: { $ref: "#/components/schemas/SignalDay" }
+        signals: { type: integer, minimum: 0 }
+        signals_by_kind:
+          type: object
+          additionalProperties: false
+          required: [review, score, message, task, comment]
+          description: Signals by source; `score` is a review counted by a bad score of the case's aspects alone.
+          properties:
+            review: { type: integer, minimum: 0 }
+            score: { type: integer, minimum: 0 }
+            message: { type: integer, minimum: 0 }
+            task: { type: integer, minimum: 0 }
+            comment: { type: integer, minimum: 0 }
+        work: { type: integer, minimum: 0, description: "Tasks and plan steps linked as work." }
+        open_work: { type: integer, minimum: 0 }
+        first_action_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        fixed_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        fix_evidence: { type: [string, "null"], enum: [confirmed, no_photo, office_only, null], description: "With photos of the work, without, or closed by the office with nobody else." }
+        watch_until: { $ref: "#/components/schemas/NullableDay" }
+        watch_days: { type: [integer, "null"] }
+        watch_stays_needed: { type: [integer, "null"] }
+        watch_stays_seen: { type: integer, minimum: 0 }
+        watch_extended: { type: boolean }
+        resolved_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        resolved_note: { type: [string, "null"], enum: [ok, few_stays, manual, null], description: "few_stays: the 60 days passed with fewer stays than asked." }
+        returns: { type: integer, minimum: 0 }
+        last_returned_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        decision_reason: { type: [string, "null"], enum: [outside_control, planned_later, property_feature, settled_with_guest, false_signal, not_this_property, duplicate, not_quality, automation_wrong, null] }
+        decided_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        decided_by: { type: [string, "null"], format: uuid }
+        review_on: { $ref: "#/components/schemas/NullableDay" }
+        stuck: { $ref: "#/components/schemas/CaseStuck" }
+        backfill: { type: boolean, description: "Found by the first load from the history, not live." }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+        updated_at: { $ref: "#/components/schemas/Timestamp" }
+        events: { type: array, items: { $ref: "#/components/schemas/CaseEvent" } }
+        sources: { type: array, items: { $ref: "#/components/schemas/QualitySource" } }
+        plans: { type: array, items: { $ref: "#/components/schemas/CasePlan" } }
+    QualityThemePlace:
+      type: object
+      additionalProperties: false
+      required: [property_id, signals_90, signals_12m, signals_by_kind, last_signal, rated, bad, top, bad_share, top_share, scores_below_portfolio, case, critical, high, priority]
+      properties:
+        property_id: { type: integer, description: "The house." }
+        signals_90: { type: integer, minimum: 0 }
+        signals_12m: { type: integer, minimum: 0 }
+        signals_by_kind:
+          type: object
+          additionalProperties: false
+          required: [review, message, task, comment]
+          properties:
+            review: { type: integer, minimum: 0 }
+            message: { type: integer, minimum: 0 }
+            task: { type: integer, minimum: 0 }
+            comment: { type: integer, minimum: 0 }
+        last_signal: { $ref: "#/components/schemas/SignalDay" }
+        rated: { type: integer, minimum: 0, description: "Reviews of 12 months that scored the theme's aspects." }
+        bad: { type: integer, minimum: 0, description: "Of them, with a bad score (Airbnb 3★ and less, Booking 5 and less)." }
+        top: { type: integer, minimum: 0, description: "Of them, with the top score in every such aspect." }
+        bad_share: { type: [number, "null"] }
+        top_share: { type: [number, "null"] }
+        scores_below_portfolio: { type: boolean, description: "Its share of bad scores is above the portfolio's, on at least 3 rated reviews." }
+        case:
+          type: [object, "null"]
+          additionalProperties: false
+          required: [id, state, returns, critical, stuck]
+          description: The theme's current case at the house.
+          properties:
+            id: { type: string, format: uuid }
+            state: { type: string, enum: [new, in_work, watching, resolved, returned, accepted, dismissed] }
+            returns: { type: integer, minimum: 0 }
+            critical: { type: boolean }
+            stuck: { type: boolean }
+        critical: { type: boolean }
+        high: { type: boolean }
+        priority:
+          type: object
+          additionalProperties: false
+          required: [score, parts]
+          properties:
+            score: { type: integer, minimum: 0 }
+            parts:
+              type: object
+              additionalProperties: false
+              required: [critical, signals, returns, scores, stuck]
+              properties:
+                critical: { type: integer, minimum: 0 }
+                signals: { type: integer, minimum: 0 }
+                returns: { type: integer, minimum: 0 }
+                scores: { type: integer, minimum: 0 }
+                stuck: { type: integer, minimum: 0 }
+    QualityTheme:
+      type: object
+      additionalProperties: false
+      required: [theme, area, signals_90, signals_12m, places]
+      properties:
+        theme: { type: string }
+        area: { type: string, enum: [cleanliness, tech, checkin, comfort] }
+        signals_90: { type: integer, minimum: 0 }
+        signals_12m: { type: integer, minimum: 0 }
+        places:
+          type: array
+          description: Its houses, the highest priority first.
+          items: { $ref: "#/components/schemas/QualityThemePlace" }
+    DecideCaseRequest:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: { type: string, enum: [accept, dismiss, reopen, extend] }
+        reason:
+          type: [string, "null"]
+          enum: [outside_control, planned_later, property_feature, settled_with_guest, false_signal, not_this_property, duplicate, not_quality, null]
+          description: "To accept: outside_control, planned_later, property_feature, settled_with_guest. To dismiss: false_signal, not_this_property, duplicate, not_quality."
+        review_on: { $ref: "#/components/schemas/NullableDay" }
+        days: { type: [integer, "null"], minimum: 1, maximum: 60, description: "To extend: days added to the watch." }
+    CaseTaskRequest:
+      type: object
+      additionalProperties: false
+      required: [task_id]
+      properties:
+        task_id: { type: string, format: uuid }
+    CreateCaseTaskRequest:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200, description: "When a category applies (the case's, or the one named), the category names the task and this title is not used." }
+        description: { type: [string, "null"], minLength: 1, maxLength: 10000 }
+        priority: { type: [string, "null"], enum: [low, normal, high, critical, null], description: "When a category applies, its own urgency is used and this one is not." }
+        category_id: { type: [string, "null"], format: uuid, description: "The case's category unless another is named. A category sets the task's name and urgency." }
+        due_on: { $ref: "#/components/schemas/NullableDay" }
+    CaseTaskCreated:
+      type: object
+      additionalProperties: false
+      required: [task_id, case]
+      properties:
+        task_id: { type: string, format: uuid }
+        case: { $ref: "#/components/schemas/CaseDetail" }

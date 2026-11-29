@@ -263,7 +263,8 @@
           "knowledge": "Knowledge base",
           "guest_signals": "Guest reviews and messages",
           "boards": "Boards",
-          "webhooks": "Webhooks"
+          "webhooks": "Webhooks",
+          "quality": "Property quality"
         },
         "scopes": {
           "properties": {
@@ -426,6 +427,16 @@
             "manage": {
               "label": "Manage webhooks",
               "hint": "Where woom sends events such as «task created». Coming later."
+            }
+          },
+          "quality": {
+            "read": {
+              "label": "Quality — read",
+              "hint": "Cases, the themes of each property with their priority, and where each signal came from — no guests' words, names or bookings."
+            },
+            "decide": {
+              "label": "Quality — decide",
+              "hint": "Decisions on cases, linking and unlinking tasks, a task from a case — in the name of the admin who made the key."
             }
           }
         },
@@ -1174,7 +1185,15 @@
       "filters": {
         "city": "City",
         "allCities": "All cities",
-        "onlyNew": "New only"
+        "show": {
+          "label": "Show",
+          "all": "All properties",
+          "open": "With open cases",
+          "returned": "With returned cases",
+          "stuck": "With stuck cases",
+          "hint": "Which properties stay in the table. «With open cases»: a case is New, In work, Under watch or Returned. «With returned cases»: a signal came again after the fix. «With stuck cases»: a case has waited longer than it should.",
+          "hintThemes": "Which properties stay in the table. Until the cases are started, the filter reads the themes' states: open is New, In work or Returned."
+        }
       },
       "history": {
         "shortWindow": "Short windows miss some reviews: for most of them only the month of the stay is kept.",
@@ -1194,7 +1213,21 @@
         "average": "average {{average}}",
         "noRatings": "no ratings",
         "newThemes": "New themes",
-        "returned": "Returned themes"
+        "returned": "Returned themes",
+        "openCases": "Open cases",
+        "returnedCases": "Returned cases",
+        "stuckCases": "Stuck cases",
+        "onPlaces_one": "at {{count}} property",
+        "onPlaces_other": "at {{count}} properties",
+        "hint": {
+          "stays": "Stays in the chosen period at every property. For short periods, from the bookings we hold.",
+          "rated": "Guests' reviews with a rating in the period and their average over every channel. Each channel apart on a property's card.",
+          "open": "Cases the system still waits on: New (nobody took it), In work, Under watch, Returned. Press to keep the properties with such cases in the table.",
+          "returned": "Cases where a signal of the same theme came again after the fix. Press to keep only these properties in the table.",
+          "stuck": "Cases waiting longer than they should: nobody took it, no movement of the work, the task's day has passed, the watch has gone long, two returns or more, or the review day has come. Press to keep only these properties.",
+          "newThemes": "Themes with fresh signals and no work yet. Press to keep the properties with open themes in the table.",
+          "returnedThemes": "Themes with signals again after the work was closed. Press to keep only these properties in the table."
+        }
       },
       "rating": {
         "value": "{{average}}/10 ({{n}})",
@@ -1262,7 +1295,8 @@
         "groupTooSmall": "{{city}} has fewer than {{min}} properties: no group is shown.",
         "summary_one": "{{count}} property, stays: {{stays}}",
         "summary_other": "{{count}} properties, stays: {{stays}}",
-        "noThemes": "No themes in this period."
+        "noThemes": "No themes in this period.",
+        "open": "Properties and sources"
       },
       "places": {
         "title": "Properties",
@@ -1274,7 +1308,18 @@
         "trust": "Trust",
         "noThemes": "No themes",
         "noNew": "No new themes in this period",
-        "ratingNote": "Rating: the average across all channels, with the number of rated reviews in brackets. Each channel on its own is on the property’s card."
+        "ratingNote": "Rating: the average across all channels, with the number of rated reviews in brackets. Each channel on its own is on the property’s card.",
+        "none": {
+          "open": "No property has an open case",
+          "returned": "No property has a returned case",
+          "stuck": "No property has a stuck case"
+        },
+        "hint": {
+          "rating": "The average rating over every channel in the period; in brackets, how many reviews had a rating.",
+          "stays": "The property's stays in the period.",
+          "themes": "Up to three main themes of the property. Their colour and word: the state of the theme's case (or of the theme, until the cases are started). Press a theme to see which reviews, messages and tasks it came from.",
+          "trust": "How far the property's numbers can be relied on in the period. High: 40 stays and 20 rated reviews or more. Medium: 20 stays or more. Little data: fewer than 20 stays — conclusions are unreliable."
+        }
       },
       "empty": {
         "noPlaces": "No properties yet.",
@@ -1425,9 +1470,6 @@
         "labels": {
           "returns": "Came back: {{count}}",
           "critical": "Critical category",
-          "signals": "Signals: {{count}}",
-          "firstSignal": "First signal {{date}}",
-          "linked": "Linked",
           "journal": "Case timeline",
           "actions": "Actions",
           "note": "Office comment",
@@ -1440,12 +1482,11 @@
           "steps": "The path of the case"
         },
         "next": {
-          "new": "Waiting for someone · signals: {{signals}}",
-          "returned": "Came back · waiting for someone",
-          "in_work": "In progress since {{date}}",
-          "watching": "Resolves on {{until}} if no new signal comes and more stays pass: {{left}} ({{seen}} of {{needed}} so far)",
-          "watchingStaysDone": "Resolves on {{until}} if no new signal comes · enough stays already ({{seen}}, {{needed}} needed)",
-          "watchingDue": "The check period is over but stays are few: {{seen}} of {{needed}}. Waiting until {{latest}}",
+          "returned": "Returned · return {{returns}} · nobody took it",
+          "in_work": "In work · {{who}} · since {{date}}",
+          "watching": "Under watch · resolves on {{until}} if no new signal comes and {{left}} more stays pass ({{seen}} of {{needed}} so far)",
+          "watchingStaysDone": "Under watch · resolves on {{until}} if no new signal comes · enough stays already ({{seen}} passed, {{needed}} needed)",
+          "watchingDue": "Under watch · the period is over but stays are few: {{seen}} of {{needed}} · waiting until {{latest}}",
           "resolved": "Resolved {{date}}",
           "resolvedFirst": "first time",
           "resolvedAfter": "after coming back: {{count}}",
@@ -1453,7 +1494,10 @@
           "resolvedManual": "marked by hand",
           "accepted": "Accepted without a fix · {{reason}} · {{who}}, {{date}} · review on {{review}}",
           "acceptedDue": "Time to review: {{review}} has passed",
-          "dismissed": "Dismissed · {{reason}} · {{who}}, {{date}}"
+          "dismissed": "Dismissed · {{reason}} · {{who}}, {{date}}",
+          "new_one": "New · nobody took it · {{count}} signal · first: {{first}}",
+          "new_other": "New · nobody took it · {{count}} signals · first: {{first}}",
+          "inWorkNobody": "In work since {{date}}"
         },
         "stuck": {
           "overdue": "a task is past its due date",
@@ -1523,21 +1567,11 @@
           "loaded": "from history"
         },
         "link": {
-          "title": "Link a task",
           "select": "A task of this property",
           "none": "Nothing to link",
           "link": "Link",
           "unlink": "Unlink",
-          "manual": "by hand",
-          "review": "Review · {{channel}}",
-          "message": "Guest message · {{channel}}",
-          "comment": "Cleaner comment",
-          "score": "Guest score",
-          "step": "Plan step",
-          "aspects": "scores: {{list}}",
-          "doneBy": "done by {{name}}",
-          "excluded": "unlinked by hand",
-          "returnMark": "brought the case back"
+          "step": "Plan step"
         },
         "actions": {
           "accept": "Accept without a fix",
@@ -1555,7 +1589,198 @@
           "reopenReturn": "It will count as a return.",
           "resolveAsk": "Mark the case resolved without a watch?"
         },
-        "notFound": "Case not found"
+        "notFound": "Case not found",
+        "stateHint": {
+          "new": "New: there are signals, but nobody took the work — no task with an assignee. The system waits for a task to be assigned.",
+          "in_work": "In work: a task with an assignee is linked, or a plan step is launched. The system waits for the work to be closed.",
+          "watching": "Under watch: the work is closed; the system waits for the watch period and enough stays without a new signal of the theme. A signal brings the case back.",
+          "resolved": "Resolved: the watch is over, enough stays passed, no new signals. A signal within 90 days brings the case back.",
+          "returned": "Returned: a new signal of the same theme after the fix — under watch or within 90 days of Resolved. It waits for an assignee and gets stuck sooner.",
+          "accepted": "Accepted without a fix: the office decided not to fix it (a reason, who, a review day). On the review day the case shows as stuck.",
+          "dismissed": "Dismissed: the office decided the signal was false, of another property, a duplicate or not about quality."
+        },
+        "stuckHint": "Stuck: waiting longer than it should — nobody took it in 1 / 4 / 24 / 72 h (critical / high / normal / low); no movement of the work for 12 h / 2 / 4 / 7 days; the task's day has passed; the watch has gone long; two returns or more; the review day has come. A highlight and a filter only.",
+        "fewDataHint": "Little data: the watch period passed with fewer stays than needed. The watch goes on, but no longer than 60 days after the fix; then the case is resolved marked «checked on few stays».",
+        "filterHint": "Open: New, In work, Under watch, Returned. Stuck: waiting longer than they should. All: the resolved ones and the office's decisions of a year too.",
+        "areaHint": "The area is the part of the work a case belongs to. It sets the length of the watch and which of the guests' scores count.",
+        "facts": {
+          "label": "What is known",
+          "what": "What",
+          "where": "Where",
+          "when": "When",
+          "signals": "Signals",
+          "work": "What was done",
+          "firstLast": "first: {{first}} · last: {{last}}",
+          "noWork": "No work yet",
+          "more_one": "and {{count}} more — in the sources",
+          "more_other": "and {{count}} more — in the sources",
+          "kinds": {
+            "review": "reviews {{count}}",
+            "score": "scores {{count}}",
+            "message": "messages {{count}}",
+            "task": "tasks {{count}}",
+            "comment": "comments {{count}}"
+          }
+        },
+        "plan": {
+          "title": "Plan",
+          "hint": "A plan is a chain of steps for a theme of a property: inspection, purchase, repair, decision. A step has an assignee and a day. A launched repair step makes a task for a technician and joins the case.",
+          "empty": "No plan for this theme. A plan is made on the property's card, with the Plan button by the theme.",
+          "open": "Open the plan",
+          "status": {
+            "draft": "draft",
+            "launched": "launched",
+            "cancelled": "cancelled"
+          },
+          "notLaunched": "not launched",
+          "launched": "launched {{day}}",
+          "due": "due {{day}}",
+          "nobody": "no assignee"
+        },
+        "task": {
+          "create": "Create a task",
+          "title": "A task from the case",
+          "description": "The task is made at this property with the case's theme and category and joins the case at once.",
+          "what": "What to do",
+          "details": "Details",
+          "priority": "Urgency",
+          "due": "Day",
+          "save": "Create",
+          "cancel": "Cancel",
+          "failed": "The task was not created",
+          "byCategory": "The name and urgency come from the case's category."
+        }
+      },
+      "chip": {
+        "hint": "{{theme}}: {{state}}. Press to open its sources.",
+        "open": "{{theme}} · {{state}} · Sources"
+      },
+      "layersHint": "Complaints: the theme's labels in guests' reviews. Findings: what cleaners and technicians noticed at work. Reported: staff tasks. In chats: guests' messages. Press a number to see its sources.",
+      "areaHint": "The area is the part of the work a theme belongs to: cleanliness, technical, check-in and communication, comfort. It sets the length of the watch and which of the guests' scores count.",
+      "stateHint": {
+        "new": "New: fresh signals of the theme and no work on it.",
+        "returned": "Returned: signals again after the work was closed.",
+        "in_work": "In work: an open task on the theme.",
+        "fixed": "Fixed, watching: the work is closed, no new signals so far.",
+        "single": "A single case: one signal, no work.",
+        "no_repair_data": "No repair data: signals older than our record of repairs.",
+        "quiet": "Quiet: no signals in this period."
+      },
+      "sources": {
+        "title": "Sources",
+        "hint": "Where the theme's signals came from and what was done about them: reviews, guests' messages, tasks, cleaners' comments, plan steps — newest first. Guests' words are not kept: a review's text is read from Hostaway with the button.",
+        "kind": {
+          "all": "All",
+          "review": "Review",
+          "message": "Guest's message",
+          "task": "Task",
+          "comment": "Cleaner's comment",
+          "step": "Plan step"
+        },
+        "kindHint": {
+          "review": "The theme's label in a guest's review. A review keeps only the month of the stay; its day is not known.",
+          "score": "A review without the theme's label but with a bad score of its aspect; linked to the cleaning before the stay.",
+          "message": "A guest's chat message labelled with the theme. Its week is kept for 90 days, then its month.",
+          "task": "A staff or office task about the theme.",
+          "comment": "A cleaner's comment in a cleaning naming the theme. The words are on the cleaning's page.",
+          "step": "A step of a plan for the theme."
+        },
+        "filters": {
+          "kind": "Type",
+          "channel": "Channel",
+          "allChannels": "All channels",
+          "hint": "Keep the sources of one type or one channel. In brackets, how many."
+        },
+        "week": "week of {{day}}",
+        "aspects": "scores: {{list}}",
+        "rating": "overall {{rating}}",
+        "urgent": "urgent",
+        "critical": "critical",
+        "byScore": "by score",
+        "what": "what: {{what}}",
+        "room": "room: {{room}}",
+        "category": "category: {{name}}",
+        "task": "Task",
+        "taskBy": "assignee {{name}}",
+        "taskDone": "done by {{name}}",
+        "photos_one": "{{count}} photo",
+        "photos_other": "{{count}} photos",
+        "noPhotos": "no photos",
+        "cleaning": "Cleaning {{day}}",
+        "cleaningBefore": "Cleaning before the stay {{day}}",
+        "step": "Plan step",
+        "stepDue": "due {{day}}",
+        "byHand": "linked by hand",
+        "excluded": "unlinked",
+        "causedReturn": "brought it back",
+        "empty": "No sources in this period",
+        "emptyFilter": "No sources of this type or channel",
+        "shown": "The latest {{shown}} of {{total}}",
+        "count_one": "{{count}} source",
+        "count_other": "{{count}} sources",
+        "loadError": "The sources could not be loaded",
+        "layerOnly": {
+          "reviews": "Only complaints from reviews: {{count}}",
+          "found": "Only what was found at work: {{count}}",
+          "reported": "Only tasks filed: {{count}}",
+          "messages": "Only guests' chat messages: {{count}}"
+        },
+        "layerAll": "All sources ({{count}})"
+      },
+      "themePage": {
+        "title": "{{theme}} across the properties",
+        "description": "Where the theme comes up, with what scores, and the state of its cases. A row leads to the theme's sources at that property.",
+        "places": "Properties with this theme",
+        "allSources": "Sources at every property, {{window}}",
+        "noPlaces": "Nobody mentioned this theme in 12 months",
+        "portfolio": "Portfolio: bad {{bad}}, top score {{top}} — of {{rated}} reviews scoring the aspect ({{aspects}})",
+        "noScores": "no scores",
+        "share": "{{share}} of {{n}}",
+        "noCase": "no case",
+        "notFound": "No such theme",
+        "loadError": "The theme could not be loaded",
+        "sort": {
+          "label": "Order",
+          "priority": "Priority",
+          "signals": "Most complaints",
+          "scores": "Lowest scores",
+          "returns": "Returns",
+          "hint": "Priority: by the formula (see the column's hint). Most complaints: by signals of 90 days, then of 12 months. Lowest scores: by the share of bad scores, then of top ones. Returns: by the case's returns."
+        },
+        "columns": {
+          "place": "Property",
+          "city": "City",
+          "signals90": "90 days",
+          "signals12": "12 months",
+          "bad": "Bad",
+          "top": "Top",
+          "case": "Case",
+          "last": "Last signal",
+          "priority": "Priority"
+        },
+        "hints": {
+          "signals90": "The theme's signals of 90 days: reviews, guests' messages, tasks, cleaners' comments.",
+          "signals12": "The theme's signals of 12 months, by type.",
+          "bad": "The share of reviews of 12 months with a bad score in at least one of the theme's aspects ({{aspects}}): Airbnb 3★ and less, Booking 5 and less. «of N»: how many reviews scored those aspects.",
+          "top": "The share of reviews of 12 months with the top score (10 of 10) in every aspect of the theme ({{aspects}}).",
+          "case": "The theme's current case at the property and how often it came back.",
+          "last": "The last signal: a day, a week or a month — as it is kept (a review keeps its month alone).",
+          "priority": "Priority is a sum: criticality (a critical task or category in 90 days, or an open critical case {{critical}}, else an urgent signal {{high}}) + signals of 90 days ({{signal}} each, at most {{cap}}) + the case's returns ({{ret}} each) + a share of bad scores above the portfolio's ({{scores}}, on at least {{min}} rated reviews) + a stuck case ({{stuck}}). The higher, the higher the row."
+        },
+        "parts": "criticality {{critical}} · signals {{signals}} · returns {{returns}} · scores {{scores}} · stuck {{stuck}}",
+        "kinds": "reviews {{review}} · chats {{message}} · tasks {{task}} · comments {{comment}}",
+        "citySources": "Sources in {{city}}, {{window}}",
+        "widen": "All the theme's sources over 12 months"
+      },
+      "placeTheme": {
+        "title": "{{theme}} — {{place}}",
+        "description": "The theme's sources at the property, and its cases.",
+        "cases": "Cases of this theme",
+        "noCase": "No case of this theme at the property",
+        "casesOff": "The cases are not started yet",
+        "portfolio": "This theme at every property",
+        "notFound": "Property not found",
+        "loadError": "The sources could not be loaded"
       }
     },
     "supplies": {
@@ -2398,6 +2623,9 @@
         "unknownClient": "woom does not know the program asking for access, or it does not answer. Start the connection again in the program.",
         "badRedirect": "The program asks for the answer to go to an address it never declared. woom does not do that."
       }
+    },
+    "hint": {
+      "more": "Explanation"
     }
   },
   "tabs": {
@@ -3755,7 +3983,9 @@
     "caseNoteLong": "A comment holds up to 2000 characters",
     "caseAction": "Unknown action",
     "caseTaskNotFound": "Task not found",
-    "caseTaskOtherPlace": "The task is of another property"
+    "caseTaskOtherPlace": "The task is of another property",
+    "qualityThemeUnknown": "There is no such theme",
+    "caseNotCurrent": "The case is no longer the current one: a new case of the theme is open"
   },
   "push": {
     "cleaning_new": {

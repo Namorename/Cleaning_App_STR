@@ -265,7 +265,8 @@
           "knowledge": "Znalostní báze",
           "guest_signals": "Recenze a zprávy hostů",
           "boards": "Nástěnky",
-          "webhooks": "Webhooky"
+          "webhooks": "Webhooky",
+          "quality": "Kvalita objektů"
         },
         "scopes": {
           "properties": {
@@ -428,6 +429,16 @@
             "manage": {
               "label": "Správa webhooků",
               "hint": "Kam woom posílá události jako «úkol vytvořen». Přibude později."
+            }
+          },
+          "quality": {
+            "read": {
+              "label": "Kvalita — čtení",
+              "hint": "Případy, témata objektů s prioritou a zdroje signálů — bez textů hostů, jmen a rezervací."
+            },
+            "decide": {
+              "label": "Kvalita — rozhodnutí",
+              "hint": "Rozhodnutí o případech, propojení a odpojení úkolů, úkol z případu — jménem admina, který klíč vytvořil."
             }
           }
         },
@@ -1180,7 +1191,15 @@
       "filters": {
         "city": "Město",
         "allCities": "Všechna města",
-        "onlyNew": "Jen nové"
+        "show": {
+          "label": "Zobrazit",
+          "all": "Všechny objekty",
+          "open": "S otevřenými případy",
+          "returned": "S vrácenými",
+          "stuck": "Se zaseknutými",
+          "hint": "Které objekty v tabulce nechat. „S otevřenými případy“ — případ je Nový, V práci, V kontrole nebo Vrátil se. „S vrácenými“ — po opravě znovu přišel signál. „Se zaseknutými“ — případ čeká déle, než má.",
+          "hintThemes": "Které objekty v tabulce nechat. Dokud případy nejsou spuštěné, filtr čte stavy témat: otevřené jsou Nové, V práci a Vrátilo se."
+        }
       },
       "history": {
         "shortWindow": "V krátkých obdobích nejsou vidět všechny recenze: u většiny se uchovává jen měsíc pobytu.",
@@ -1202,7 +1221,23 @@
         "average": "průměr {{average}}",
         "noRatings": "bez hodnocení",
         "newThemes": "Nová témata",
-        "returned": "Vrácená témata"
+        "returned": "Vrácená témata",
+        "openCases": "Otevřené případy",
+        "returnedCases": "Vrácené případy",
+        "stuckCases": "Zaseknuté případy",
+        "onPlaces_one": "na {{count}} objektu",
+        "onPlaces_few": "na {{count}} objektech",
+        "onPlaces_many": "na {{count}} objektu",
+        "onPlaces_other": "na {{count}} objektech",
+        "hint": {
+          "stays": "Pobyty za zvolené období na všech objektech. U krátkých období podle rezervací, které máme.",
+          "rated": "Recenze hostů s hodnocením za období a jejich průměr přes všechny kanály. Kanály zvlášť na kartě objektu.",
+          "open": "Případy, na které systém ještě čeká: Nový (nikdo nevzal), V práci, V kontrole, Vrátil se. Stiskněte a v tabulce zůstanou objekty s takovými případy.",
+          "returned": "Případy, kde po opravě znovu přišel signál stejného tématu. Stiskněte a v tabulce zůstanou jen tyto objekty.",
+          "stuck": "Případy, které čekají déle, než mají: nikdo nevzal, práce se nehýbe, termín úkolu uplynul, kontrola se protáhla, dva a více návratů nebo nastal den přezkoumání. Stiskněte a zůstanou jen tyto objekty.",
+          "newThemes": "Témata s čerstvými signály, na kterých se ještě nepracuje. Stiskněte a v tabulce zůstanou objekty s otevřenými tématy.",
+          "returnedThemes": "Témata, kde po uzavřené práci znovu přišly signály. Stiskněte a v tabulce zůstanou jen tyto objekty."
+        }
       },
       "rating": {
         "value": "{{average}}/10 ({{n}})",
@@ -1280,7 +1315,8 @@
         "summary_few": "{{count}} objekty, pobyty: {{stays}}",
         "summary_many": "{{count}} objektu, pobyty: {{stays}}",
         "summary_other": "{{count}} objektů, pobyty: {{stays}}",
-        "noThemes": "Za toto období žádná témata."
+        "noThemes": "Za toto období žádná témata.",
+        "open": "Objekty a zdroje"
       },
       "places": {
         "title": "Objekty",
@@ -1292,7 +1328,18 @@
         "trust": "Důvěra",
         "noThemes": "Žádná témata",
         "noNew": "Za toto období žádná nová témata",
-        "ratingNote": "Hodnocení: průměr napříč kanály, v závorce počet recenzí s hodnocením. Každý kanál zvlášť je na kartě objektu."
+        "ratingNote": "Hodnocení: průměr napříč kanály, v závorce počet recenzí s hodnocením. Každý kanál zvlášť je na kartě objektu.",
+        "none": {
+          "open": "Žádný objekt nemá otevřený případ",
+          "returned": "Žádný objekt nemá vrácený případ",
+          "stuck": "Žádný objekt nemá zaseknutý případ"
+        },
+        "hint": {
+          "rating": "Průměrné hodnocení přes všechny kanály za období; v závorce počet recenzí s hodnocením.",
+          "stays": "Pobyty objektu za období.",
+          "themes": "Až tři hlavní témata objektu. Barva a popisek — stav případu tématu (nebo tématu, dokud případy nejsou spuštěné). Stiskněte téma a uvidíte, ze kterých recenzí, zpráv a úkolů vzniklo.",
+          "trust": "Nakolik se lze o čísla objektu za období opřít. Vysoká — od 40 pobytů a od 20 recenzí s hodnocením. Střední — od 20 pobytů. Málo dat — méně než 20 pobytů: závěry nejsou spolehlivé."
+        }
       },
       "empty": {
         "noPlaces": "Zatím žádné objekty.",
@@ -1447,9 +1494,6 @@
         "labels": {
           "returns": "Návratů: {{count}}",
           "critical": "Kritická kategorie",
-          "signals": "Signálů: {{count}}",
-          "firstSignal": "První signál {{date}}",
-          "linked": "Propojeno",
           "journal": "Průběh případu",
           "actions": "Akce",
           "note": "Komentář kanceláře",
@@ -1462,12 +1506,11 @@
           "steps": "Cesta případu"
         },
         "next": {
-          "new": "Čeká na řešitele · signálů: {{signals}}",
-          "returned": "Vrátil se · čeká na řešitele",
-          "in_work": "V řešení od {{date}}",
-          "watching": "Vyřeší se {{until}}, pokud nepřijde nový signál a proběhnou další pobyty: {{left}} (zatím {{seen}} z {{needed}})",
-          "watchingStaysDone": "Vyřeší se {{until}}, pokud nepřijde nový signál · pobytů už je dost ({{seen}}, potřeba {{needed}})",
-          "watchingDue": "Lhůta ověření uplynula, ale pobytů je málo: {{seen}} z {{needed}}. Čekáme do {{latest}}",
+          "returned": "Vrátil se · návrat {{returns}} · nikdo nevzal",
+          "in_work": "V práci · {{who}} · od {{date}}",
+          "watching": "V kontrole · vyřeší se {{until}}, pokud nepřijde nový signál a projdou ještě pobyty: {{left}} (zatím {{seen}} z {{needed}})",
+          "watchingStaysDone": "V kontrole · vyřeší se {{until}}, pokud nepřijde nový signál · pobytů už je dost (prošlo {{seen}}, potřeba {{needed}})",
+          "watchingDue": "V kontrole · doba uplynula, ale pobytů je málo: {{seen}} z {{needed}} · čekáme do {{latest}}",
           "resolved": "Vyřešen {{date}}",
           "resolvedFirst": "napoprvé",
           "resolvedAfter": "po návratech: {{count}}",
@@ -1475,7 +1518,12 @@
           "resolvedManual": "označen ručně",
           "accepted": "Přijat bez opravy · {{reason}} · {{who}}, {{date}} · přezkoumat {{review}}",
           "acceptedDue": "Čas přezkoumat: termín {{review}} uplynul",
-          "dismissed": "Zamítnut · {{reason}} · {{who}}, {{date}}"
+          "dismissed": "Zamítnut · {{reason}} · {{who}}, {{date}}",
+          "new_one": "Nový · nikdo nevzal · {{count}} signál · první: {{first}}",
+          "new_few": "Nový · nikdo nevzal · {{count}} signály · první: {{first}}",
+          "new_many": "Nový · nikdo nevzal · {{count}} signálu · první: {{first}}",
+          "new_other": "Nový · nikdo nevzal · {{count}} signálů · první: {{first}}",
+          "inWorkNobody": "V práci od {{date}}"
         },
         "stuck": {
           "overdue": "úkol je po termínu",
@@ -1545,21 +1593,11 @@
           "loaded": "z historie"
         },
         "link": {
-          "title": "Propojit úkol",
           "select": "Úkol tohoto objektu",
           "none": "Není co propojit",
           "link": "Propojit",
           "unlink": "Odpojit",
-          "manual": "ručně",
-          "review": "Recenze · {{channel}}",
-          "message": "Zpráva hosta · {{channel}}",
-          "comment": "Komentář uklízečky",
-          "score": "Hodnocení hosta",
-          "step": "Krok plánu",
-          "aspects": "hodnocení: {{list}}",
-          "doneBy": "provedl(a) {{name}}",
-          "excluded": "odpojeno ručně",
-          "returnMark": "vrátilo případ"
+          "step": "Krok plánu"
         },
         "actions": {
           "accept": "Přijmout bez opravy",
@@ -1577,7 +1615,204 @@
           "reopenReturn": "Započítá se jako návrat.",
           "resolveAsk": "Označit případ jako vyřešený bez kontroly?"
         },
-        "notFound": "Případ nenalezen"
+        "notFound": "Případ nenalezen",
+        "stateHint": {
+          "new": "Nový: signály jsou, ale nikdo práci nevzal — žádný úkol s řešitelem. Systém čeká, až úkol někomu přidělí.",
+          "in_work": "V práci: je propojený úkol s řešitelem nebo spuštěný krok plánu. Systém čeká, až práci uzavřou.",
+          "watching": "V kontrole: práce je uzavřená, systém čeká dobu kontroly a potřebný počet pobytů bez nového signálu tématu. Přijde signál — případ se vrátí.",
+          "resolved": "Vyřešen: doba kontroly uplynula, pobytů bylo dost, nové signály nepřišly. Signál do 90 dní případ vrátí.",
+          "returned": "Vrátil se: po opravě přišel nový signál stejného tématu — v kontrole nebo do 90 dní po vyřešení. Čeká na řešitele a zasekne se dřív.",
+          "accepted": "Přijat bez opravy: kancelář se rozhodla neopravovat (důvod, kdo, den přezkoumání). V den přezkoumání se případ zvýrazní jako zaseknutý.",
+          "dismissed": "Zamítnut: kancelář rozhodla, že signál je mylný, z jiného objektu, duplicitní nebo se netýká kvality."
+        },
+        "stuckHint": "Zaseknutý — čeká déle, než má: nikdo nevzal za 1 / 4 / 24 / 72 h (kritický / vysoký / běžný / nízký); práce se nehýbe 12 h / 2 / 4 / 7 dní; termín úkolu uplynul; kontrola se protáhla; dva a více návratů; nastal den přezkoumání. Jen zvýraznění a filtr.",
+        "fewDataHint": "Málo dat: doba kontroly uplynula, ale pobytů bylo méně, než je třeba. Kontrola se prodlužuje, nejdéle 60 dní po opravě; pak se případ vyřeší s poznámkou „ověřeno na malém počtu pobytů“.",
+        "filterHint": "Otevřené — Nový, V práci, V kontrole, Vrátil se. Zaseknuté — čekají déle, než mají. Vše — i vyřešené a rozhodnutí kanceláře za rok.",
+        "areaHint": "Oblast — ke které části práce případ patří. Určuje délku kontroly a která hodnocení hostů se počítají.",
+        "facts": {
+          "label": "Co víme",
+          "what": "Co",
+          "where": "Kde",
+          "when": "Kdy",
+          "signals": "Signály",
+          "work": "Co se udělalo",
+          "firstLast": "první: {{first}} · poslední: {{last}}",
+          "noWork": "Zatím bez práce",
+          "more_one": "a ještě {{count}} — ve zdrojích",
+          "more_few": "a ještě {{count}} — ve zdrojích",
+          "more_many": "a ještě {{count}} — ve zdrojích",
+          "more_other": "a ještě {{count}} — ve zdrojích",
+          "kinds": {
+            "review": "recenze {{count}}",
+            "score": "hodnocení {{count}}",
+            "message": "zprávy {{count}}",
+            "task": "úkoly {{count}}",
+            "comment": "komentáře {{count}}"
+          }
+        },
+        "plan": {
+          "title": "Plán",
+          "hint": "Plán je řetězec kroků k tématu objektu: kontrola, nákup, oprava, rozhodnutí. Krok má řešitele a termín. Spuštěný krok „oprava“ vytvoří úkol technikovi a připojí se k případu.",
+          "empty": "K tomuto tématu žádný plán není. Plán se sestavuje na kartě objektu tlačítkem „Plán“ u tématu.",
+          "open": "Otevřít plán",
+          "status": {
+            "draft": "koncept",
+            "launched": "spuštěný",
+            "cancelled": "zrušený"
+          },
+          "notLaunched": "nespuštěný",
+          "launched": "spuštěn {{day}}",
+          "due": "termín {{day}}",
+          "nobody": "bez řešitele"
+        },
+        "task": {
+          "create": "Vytvořit úkol",
+          "title": "Úkol z případu",
+          "description": "Úkol se vytvoří na tomto objektu s tématem a kategorií případu a hned se k případu připojí.",
+          "what": "Co udělat",
+          "details": "Podrobnosti",
+          "priority": "Naléhavost",
+          "due": "Termín",
+          "save": "Vytvořit",
+          "cancel": "Zrušit",
+          "failed": "Úkol se nevytvořil",
+          "byCategory": "Název a naléhavost se berou z kategorie případu."
+        }
+      },
+      "chip": {
+        "hint": "{{theme}}: {{state}}. Stiskněte pro zdroje.",
+        "open": "{{theme}} · {{state}} · Zdroje"
+      },
+      "layersHint": "Stížnosti — štítky tématu v recenzích hostů. Nálezy — co si všimly uklízečky a technici při práci. Založeno — úkoly zaměstnanců. V chatech — zprávy hostů. Stiskněte číslo a uvidíte zdroje.",
+      "areaHint": "Oblast — ke které části práce téma patří: čistota, technika, příjezd a komunikace, komfort. Určuje délku kontroly a která hodnocení hostů se počítají.",
+      "stateHint": {
+        "new": "Nové: čerstvé signály tématu a žádná práce na něm.",
+        "returned": "Vrátilo se: po uzavřené práci znovu přišly signály.",
+        "in_work": "V práci: k tématu je otevřený úkol.",
+        "fixed": "Opraveno, sledujeme: práce je uzavřená, nové signály zatím nejsou.",
+        "single": "Ojedinělý případ: jeden signál, žádná práce.",
+        "no_repair_data": "Bez údajů o opravách: signály starší než naše historie oprav.",
+        "quiet": "Klid: v tomto období žádné signály."
+      },
+      "sources": {
+        "title": "Zdroje",
+        "hint": "Odkud signály tématu přišly a co se s nimi udělalo: recenze, zprávy hostů, úkoly, komentáře uklízeček, kroky plánu — nejnovější nahoře. Texty hostů se neukládají: text recenze se načte z Hostaway tlačítkem.",
+        "kind": {
+          "all": "Vše",
+          "review": "Recenze",
+          "message": "Zpráva hosta",
+          "task": "Úkol",
+          "comment": "Komentář uklízečky",
+          "step": "Krok plánu"
+        },
+        "kindHint": {
+          "review": "Štítek tématu v recenzi hosta. U recenze se ukládá jen měsíc pobytu, den není známý.",
+          "score": "Recenze bez štítku tématu, ale se špatným hodnocením jeho aspektu; propojená s úklidem před příjezdem.",
+          "message": "Zpráva hosta v chatu se štítkem tématu. Ukládá se týden (90 dní), pak měsíc.",
+          "task": "Úkol zaměstnance nebo kanceláře k tématu.",
+          "comment": "Komentář uklízečky v úklidu, kde je téma zmíněné. Samotný text je na stránce úklidu.",
+          "step": "Krok plánu řešení tématu."
+        },
+        "filters": {
+          "kind": "Typ",
+          "channel": "Kanál",
+          "allChannels": "Všechny kanály",
+          "hint": "Nechat zdroje jednoho typu nebo jednoho kanálu. V závorce jejich počet."
+        },
+        "week": "týden od {{day}}",
+        "aspects": "hodnocení: {{list}}",
+        "rating": "celkově {{rating}}",
+        "urgent": "naléhavé",
+        "critical": "kritické",
+        "byScore": "podle hodnocení",
+        "what": "co: {{what}}",
+        "room": "pokoj: {{room}}",
+        "category": "kategorie: {{name}}",
+        "task": "Úkol",
+        "taskBy": "řeší {{name}}",
+        "taskDone": "udělal(a) {{name}}",
+        "photos_one": "{{count}} fotka",
+        "photos_few": "{{count}} fotky",
+        "photos_many": "{{count}} fotek",
+        "photos_other": "{{count}} fotek",
+        "noPhotos": "bez fotek",
+        "cleaning": "Úklid {{day}}",
+        "cleaningBefore": "Úklid před příjezdem {{day}}",
+        "step": "Krok plánu",
+        "stepDue": "termín {{day}}",
+        "byHand": "propojeno ručně",
+        "excluded": "odpojeno",
+        "causedReturn": "vrátil případ",
+        "empty": "Za toto období žádné zdroje",
+        "emptyFilter": "Žádné zdroje tohoto typu nebo kanálu",
+        "shown": "Posledních {{shown}} z {{total}}",
+        "count_one": "{{count}} zdroj",
+        "count_few": "{{count}} zdroje",
+        "count_many": "{{count}} zdrojů",
+        "count_other": "{{count}} zdrojů",
+        "loadError": "Zdroje se nepodařilo načíst",
+        "layerOnly": {
+          "reviews": "Jen stížnosti z recenzí: {{count}}",
+          "found": "Jen nálezy při práci: {{count}}",
+          "reported": "Jen založené úkoly: {{count}}",
+          "messages": "Jen zprávy hostů v chatech: {{count}}"
+        },
+        "layerAll": "Všechny zdroje ({{count}})"
+      },
+      "themePage": {
+        "title": "{{theme}} na všech objektech",
+        "description": "Na kterých objektech se téma objevuje, s jakým hodnocením a v jakém stavu jsou jeho případy. Řádek vede ke zdrojům tématu na objektu.",
+        "places": "Objekty s tímto tématem",
+        "allSources": "Zdroje ze všech objektů za {{window}}",
+        "noPlaces": "Toto téma za 12 měsíců nikdo nezmínil",
+        "portfolio": "Portfolio: špatně {{bad}}, nejvyšší hodnocení {{top}} — z {{rated}} recenzí hodnotících aspekt ({{aspects}})",
+        "noScores": "bez hodnocení",
+        "share": "{{share}} z {{n}}",
+        "noCase": "bez případu",
+        "notFound": "Takové téma neexistuje",
+        "loadError": "Téma se nepodařilo načíst",
+        "sort": {
+          "label": "Pořadí",
+          "priority": "Priorita",
+          "signals": "Nejvíc stížností",
+          "scores": "Nejhorší hodnocení",
+          "returns": "Návraty",
+          "hint": "Priorita — podle vzorce (nápověda u sloupce). Nejvíc stížností — podle signálů za 90 dní, pak za 12 měsíců. Nejhorší hodnocení — podle podílu špatných, pak nejvyšších. Návraty — podle počtu návratů případu."
+        },
+        "columns": {
+          "place": "Objekt",
+          "city": "Město",
+          "signals90": "Za 90 dní",
+          "signals12": "Za 12 měsíců",
+          "bad": "Špatně",
+          "top": "Nejvyšší",
+          "case": "Případ",
+          "last": "Poslední signál",
+          "priority": "Priorita"
+        },
+        "hints": {
+          "signals90": "Signály tématu za 90 dní: recenze, zprávy hostů, úkoly, komentáře uklízeček.",
+          "signals12": "Signály tématu za 12 měsíců, podle typů.",
+          "bad": "Podíl recenzí za 12 měsíců se špatným hodnocením aspoň v jednom aspektu tématu ({{aspects}}): Airbnb 3★ a méně, Booking 5 a méně. „z N“ — kolik recenzí tyto aspekty hodnotilo.",
+          "top": "Podíl recenzí za 12 měsíců s nejvyšším hodnocením (10 z 10) ve všech aspektech tématu ({{aspects}}).",
+          "case": "Aktuální případ tématu na objektu a kolikrát se vrátil.",
+          "last": "Poslední signál: den, týden nebo měsíc — jak se ukládá (u recenzí jen měsíc).",
+          "priority": "Priorita je součet: kritičnost (kritický úkol nebo kategorie za 90 dní či otevřený kritický případ {{critical}}, jinak naléhavý signál {{high}}) + signály za 90 dní (po {{signal}}, nejvýš {{cap}}) + návraty případu (po {{ret}}) + podíl špatných hodnocení nad portfoliem ({{scores}}, při aspoň {{min}} hodnoceních) + zaseknutý případ ({{stuck}}). Čím víc, tím výš řádek."
+        },
+        "parts": "kritičnost {{critical}} · signály {{signals}} · návraty {{returns}} · hodnocení {{scores}} · zaseknutý {{stuck}}",
+        "kinds": "recenze {{review}} · chaty {{message}} · úkoly {{task}} · komentáře {{comment}}",
+        "citySources": "Zdroje: {{city}}, za {{window}}",
+        "widen": "Všechny zdroje tématu za 12 měsíců"
+      },
+      "placeTheme": {
+        "title": "{{theme}} — {{place}}",
+        "description": "Zdroje tématu na objektu a jeho případy.",
+        "cases": "Případy tohoto tématu",
+        "noCase": "K tomuto tématu na objektu žádný případ není",
+        "casesOff": "Případy ještě nejsou spuštěné",
+        "portfolio": "Toto téma na všech objektech",
+        "notFound": "Objekt nenalezen",
+        "loadError": "Zdroje se nepodařilo načíst"
       }
     },
     "supplies": {
@@ -2436,6 +2671,9 @@
         "unknownClient": "Program, který žádá o přístup, woom nezná nebo neodpovídá. Začněte připojení v programu znovu.",
         "badRedirect": "Program žádá, aby odpověď šla na adresu, kterou nikdy neohlásil. To woom neudělá."
       }
+    },
+    "hint": {
+      "more": "Vysvětlení"
     }
   },
   "tabs": {
@@ -3825,7 +4063,9 @@
     "caseNoteLong": "Komentář může mít nejvýše 2000 znaků",
     "caseAction": "Neznámá akce",
     "caseTaskNotFound": "Úkol nenalezen",
-    "caseTaskOtherPlace": "Úkol patří jinému objektu"
+    "caseTaskOtherPlace": "Úkol patří jinému objektu",
+    "qualityThemeUnknown": "Takové téma neexistuje",
+    "caseNotCurrent": "Případ už není aktuální: k tématu je otevřený nový"
   },
   "push": {
     "cleaning_new": {

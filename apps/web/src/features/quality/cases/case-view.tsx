@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import type { ProblemLevel } from '@str-ops/shared';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -15,14 +15,27 @@ import { formatShortDay, todayIso } from '@/lib/format-date';
 import { serverErrorText } from '@/lib/server-error';
 import { useLanguage } from '@/lib/use-language';
 
-import { CaseStateChip, CaseStepsLine, CaseTimeline, StuckBadge, caseDay } from './case-parts';
+import { SourcesList } from '../sources/sources-list';
+import type { SourceRow } from '../sources/schema';
+
+import { CaseFacts } from './case-facts';
+import {
+  AreaChip,
+  CaseStateChip,
+  CaseStepsLine,
+  CaseTimeline,
+  FewDataBadge,
+  StuckBadge,
+  caseDay,
+} from './case-parts';
+import { CasePlans } from './case-plan';
+import { CaseTaskDialog } from './case-task-dialog';
 import { caseName, caseNextLine } from './case-words';
 import {
   ACCEPT_REASONS,
   DISMISS_REASONS,
   type CaseDecision,
   type CaseDetail,
-  type CaseLink,
   type CaseReason,
 } from './schema';
 import { useCaseDetail, useDecideCase, useLinkCaseProblem } from './use-cases';
@@ -76,106 +89,6 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="text-base font-semibold">{title}</h2>
       {children}
     </section>
-  );
-}
-
-function SignalWhat({ link }: { link: CaseLink }) {
-  const { t } = useTranslation();
-  if (link.signal === null || link.unit === 'comment') {
-    return <>{t('panel.quality.cases.link.comment')}</>;
-  }
-  const channel = link.signal.channel ?? 'other';
-  const aspects = Object.entries(link.signal.aspects ?? {})
-    .map(
-      ([aspect, score]) =>
-        `${t(`panel.guests.category.${aspect}`, { defaultValue: aspect })} ${score}`,
-    )
-    .join(', ');
-  const kind = link.unit === 'score' ? 'score' : link.unit === 'message' ? 'message' : 'review';
-  return (
-    <>
-      {t(`panel.quality.cases.link.${kind}`, {
-        channel: t(`panel.guests.channel.${channel}`, { defaultValue: channel }),
-      })}
-      {aspects === '' ? null : (
-        <span className="text-muted-foreground">
-          {' · '}
-          {t('panel.quality.cases.link.aspects', { list: aspects })}
-        </span>
-      )}
-    </>
-  );
-}
-
-function LinkLine({ link, writes }: { link: CaseLink; writes: PageWrites }) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const day = link.day === null ? null : formatShortDay(link.day, language);
-  const problem = link.problem;
-  let what: ReactNode;
-  if (problem !== null) {
-    const done =
-      problem.done_by_name === null
-        ? null
-        : t('panel.quality.cases.link.doneBy', { name: problem.done_by_name });
-    what = (
-      <>
-        <Link
-          href={`/problems/${problem.id}`}
-          className="font-medium underline-offset-2 hover:underline"
-        >
-          {problem.title}
-        </Link>
-        <span className="text-muted-foreground">
-          {' · '}
-          {t(`problems.statuses.${problem.status}`)}
-          {done === null ? null : ` · ${done}`}
-          {problem.photos > 0
-            ? ` · ${t('panel.quality.cases.events.photos', { count: problem.photos })}`
-            : null}
-        </span>
-      </>
-    );
-  } else if (link.step !== null) {
-    what = `${t('panel.quality.cases.link.step')} «${link.step.title}»`;
-  } else {
-    what = <SignalWhat link={link} />;
-  }
-  return (
-    <li
-      className={
-        link.excluded
-          ? 'flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground line-through'
-          : 'flex flex-wrap items-baseline gap-x-2 text-sm'
-      }
-    >
-      {day === null ? null : (
-        <span className="text-xs text-muted-foreground tabular-nums">{day}</span>
-      )}
-      <span className="min-w-0 break-words">{what}</span>
-      {link.caused_return ? (
-        <Badge tone="overdue">{t('panel.quality.cases.link.returnMark')}</Badge>
-      ) : null}
-      {link.source === 'manual' ? (
-        <span className="text-xs text-muted-foreground">
-          {link.excluded
-            ? t('panel.quality.cases.link.excluded')
-            : t('panel.quality.cases.link.manual')}
-        </span>
-      ) : null}
-      {problem !== null && !link.excluded ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          disabled={writes.busy}
-          aria-label={`${t('panel.quality.cases.link.unlink')}: ${problem.title}`}
-          onClick={() => writes.link(problem.id, false)}
-        >
-          {t('panel.quality.cases.link.unlink')}
-        </Button>
-      ) : null}
-    </li>
   );
 }
 
@@ -481,16 +394,46 @@ function Actions({ detail, writes }: { detail: CaseDetail; writes: PageWrites })
   );
 }
 
+/** «Отвязать» on a task the case holds: the night never links it back. */
+function UnlinkButton({ row, writes }: { row: SourceRow; writes: PageWrites }) {
+  const { t } = useTranslation();
+  const task = row.task;
+  if (row.kind !== 'task' || task === null || task === undefined || row.link?.excluded !== false) {
+    return null;
+  }
+  return (
+    <div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        disabled={writes.busy}
+        aria-label={`${t('panel.quality.cases.link.unlink')}: ${task.title}`}
+        onClick={() => writes.link(task.id, false)}
+      >
+        {t('panel.quality.cases.link.unlink')}
+      </Button>
+    </div>
+  );
+}
+
+/** The urgency a task made from the case starts with: the case's own. */
+function levelOf(detail: Pick<CaseDetail, 'severity' | 'critical'>): ProblemLevel {
+  return detail.critical ? 'critical' : detail.severity;
+}
+
 /**
- * One case (docs/property-cases.md §6, the layout of docs/design/property-health/case.html): its
- * state and what it waits for, the steps it walked, its timeline, what it holds, and the office's
- * actions. The office only (the read refuses anyone else).
+ * One case (docs/property-cases.md §6 and §12, the layout of docs/design/property-health/case.html):
+ * its state and what it waits for, the steps it walked, what is known of it with nothing to open, its
+ * sources, its plan, its timeline and the office's actions — a task made from it among them. The office
+ * only (the read refuses anyone else).
  */
 export function CaseView({ caseId }: { caseId: string }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const read = useCaseDetail(caseId);
   const writes = usePageWrites(caseId);
+  const [isTaskOpen, setTaskOpen] = useState(false);
   const fallbackBack = { href: '/quality', label: t('panel.nav.quality') };
 
   // A failed read again in the background keeps the page (and an unsaved note) on screen.
@@ -509,17 +452,24 @@ export function CaseView({ caseId }: { caseId: string }) {
     href: `/quality/${detail.family_id}`,
     label: detail.place_name ?? t('panel.quality.cases.labels.place'),
   };
-  const links = [...detail.links].sort((a, b) => Number(a.excluded) - Number(b.excluded));
+  const name = caseName(detail, t, language);
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         back={back}
-        title={caseName(detail, t, language)}
+        title={name}
         description={detail.place_name ?? undefined}
+        actions={
+          detail.is_current ? (
+            <Button type="button" onClick={() => setTaskOpen(true)}>
+              {t('panel.quality.cases.task.create')}
+            </Button>
+          ) : undefined
+        }
       />
       <div className="flex flex-wrap items-center gap-2">
-        <CaseStateChip state={detail.state} />
+        <CaseStateChip state={detail.state} hinted />
         {detail.returns > 0 ? (
           <Badge tone="overdue">
             {t('panel.quality.cases.labels.returns', { count: detail.returns })}
@@ -528,27 +478,43 @@ export function CaseView({ caseId }: { caseId: string }) {
         {detail.critical ? (
           <Badge tone="critical">{t('panel.quality.cases.labels.critical')}</Badge>
         ) : null}
-        <Badge tone="neutral">{t(`panel.quality.cases.area.${detail.area}`)}</Badge>
+        <AreaChip area={detail.area} />
         <StuckBadge row={detail} />
+        <FewDataBadge row={detail} />
       </div>
       <p className="text-sm">{caseNextLine(detail, t, language, todayIso())}</p>
       <CaseStepsLine row={detail} />
+      <section
+        aria-label={t('panel.quality.cases.facts.label')}
+        className="rounded-xl bg-card p-4 ring-1 ring-foreground/10"
+      >
+        <CaseFacts row={detail} />
+      </section>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Panel title={t('panel.quality.cases.labels.journal')}>
-          <CaseTimeline detail={detail} />
-        </Panel>
         <div className="flex min-w-0 flex-col gap-4">
-          <Panel title={t('panel.quality.cases.labels.linked')}>
-            <ul className="flex flex-col gap-2">
-              {links.map((item) => (
-                <LinkLine key={item.id} link={item} writes={writes} />
-              ))}
-            </ul>
+          <SourcesList
+            rows={detail.sources}
+            action={(row) => <UnlinkButton row={row} writes={writes} />}
+          />
+          <Panel title={t('panel.quality.cases.labels.journal')}>
+            <CaseTimeline detail={detail} />
           </Panel>
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <CasePlans plans={detail.plans} />
           {/* Keyed by the case: another case's page starts with clean forms. */}
           <Actions key={detail.id} detail={detail} writes={writes} />
         </div>
       </div>
+      {isTaskOpen ? (
+        <CaseTaskDialog
+          caseId={detail.id}
+          initialTitle={name}
+          initialLevel={levelOf(detail)}
+          byCategory={detail.category_id !== null}
+          onClose={() => setTaskOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

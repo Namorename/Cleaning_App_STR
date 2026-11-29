@@ -10,37 +10,54 @@
 
 | | Выставлено | Запланировано | Внутреннее | Всего |
 | --- | --- | --- | --- | --- |
-| Функции | 24 | 47 | 388 | 459 |
-| Таблицы и представления | 13 | 21 | 34 | 68 |
-| Всего | 37 | 68 | 422 | 527 |
+| Функции | 41 | 47 | 404 | 492 |
+| Таблицы и представления | 16 | 21 | 31 | 68 |
+| Всего | 57 | 68 | 435 | 560 |
 
 ## Функции
 
-### Выставлено в API v1 — 24
+### Выставлено в API v1 — 41
 
 | Имя | Право | Операции |
 | --- | --- | --- |
 | `api_v1_assign_cleaning` | `cleanings:assign` | `assignCleaning` |
 | `api_v1_assign_task` | `tasks:assign` | `assignTask` |
 | `api_v1_create_board_card` | `boards:create_cards` | `createBoardCard` |
+| `api_v1_create_case_task` | `quality:decide` | `createCaseTask` |
 | `api_v1_create_task` | `tasks:create` | `createTask` |
+| `api_v1_decide_case` | `quality:decide` | `decideCase` |
 | `api_v1_get_booking` | `bookings:read` | `getBooking` |
+| `api_v1_get_case` | `quality:read` | `getCase` |
 | `api_v1_get_cleaning` | `cleanings:read` | `getCleaning` |
 | `api_v1_get_me` | любой ключ | `getMe` |
 | `api_v1_get_property` | `properties:read` | `getProperty` |
 | `api_v1_get_settings` | `settings:read` | `getSettings` |
 | `api_v1_get_staff_member` | `staff:read` | `getStaffMember` |
 | `api_v1_get_task` | `tasks:read` | `getTask` |
+| `api_v1_link_case_task` | `quality:decide` | `linkCaseTask` |
 | `api_v1_list_board_cards` | `boards:read` | `listBoardCards` |
 | `api_v1_list_boards` | `boards:read` | `listBoards` |
 | `api_v1_list_bookings` | `bookings:read` | `listBookings` |
+| `api_v1_list_case_sources` | `quality:read` | `listCaseSources` |
+| `api_v1_list_cases` | `quality:read` | `listCases` |
 | `api_v1_list_cleaning_media` | `media:read` | `listCleaningMedia` |
 | `api_v1_list_cleanings` | `cleanings:read` | `listCleanings` |
 | `api_v1_list_properties` | `properties:read` | `listProperties` |
+| `api_v1_list_quality_sources` | `quality:read` | `listQualitySources` |
+| `api_v1_list_quality_themes` | `quality:read` | `listQualityThemes` |
 | `api_v1_list_staff` | `staff:read` | `listStaff` |
 | `api_v1_list_task_media` | `media:read` | `listTaskMedia` |
 | `api_v1_list_tasks` | `tasks:read` | `listTasks` |
+| `api_v1_unlink_case_task` | `quality:decide` | `unlinkCaseTask` |
 | `assign_problem` | `tasks:assign` | `createTask`, `assignTask` |
+| `create_property_case_task` | `quality:decide` | `createCaseTask` |
+| `decide_property_case` | `quality:decide` | `decideCase` |
+| `link_property_case_problem` | `quality:decide` | `linkCaseTask`, `unlinkCaseTask` |
+| `property_case_detail` | `quality:read` | `getCase`, `listCaseSources` |
+| `property_cases_of_place` | `quality:read` | `listCases` |
+| `property_cases_overview` | `quality:read` | `listCases` |
+| `quality_theme_places` | `quality:read` | `listQualityThemes` |
+| `quality_theme_sources` | `quality:read` | `listQualitySources` |
 | `report_problem` | `tasks:create` | `createTask` |
 | `save_manager_card` | `boards:create_cards` | `createBoardCard` |
 | `save_task` | `cleanings:assign` | `assignCleaning` |
@@ -97,7 +114,7 @@
 | `update_host_settings` | `settings:write` | writes the company's switches and video limits |
 | `update_problem` | `tasks:update` | the reporter corrects her own open task (problem) |
 
-### Внутреннее — 388
+### Внутреннее — 404
 
 | Имя | Причина |
 | --- | --- |
@@ -137,6 +154,13 @@
 | `api_media_json` | API plumbing: what media metadata looks like in the API. |
 | `api_not_found` | API plumbing: the not-found refusal. |
 | `api_property_json` | API plumbing: what a property looks like in the API, codes masked. |
+| `api_quality_case_detail_json` | API plumbing: a case with its journal, sources and plans in API v1 |
+| `api_quality_case_json` | API plumbing: a case in API v1, people by id, no office comment |
+| `api_quality_event_params` | API plumbing: the named codes and ids of a case journal line; never a review id or a stay day |
+| `api_quality_case_of` | API plumbing: the case a key may see (its company, its properties) |
+| `api_quality_place_json` | API plumbing: a house's theme in API v1 without its name |
+| `api_quality_source_json` | API plumbing: the whitelist of a source in API v1, metadata only: no guest words, titles, names or review ids |
+| `api_quality_theme_check` | API plumbing: refuses a theme code API v1 does not know as a 400 |
 | `api_require` | API plumbing: a second scope inside one operation. |
 | `api_require_admin` | API plumbing: only an admin manages keys. |
 | `api_safe_property_name` | API plumbing: masks door codes in property names (F27). |
@@ -178,7 +202,6 @@
 | `create_signal_problem` | helper of approve_signal_finding/decide_signal_finding: inserts the task (problem) a finding asks for; execute revoked from every role |
 | `current_host_id` | auth/RLS helper: tenant of the caller |
 | `cut_signal_stay_links` | privacy cut: a settled review keeps only the month of its stay and loses the booking link (89-day rule); called inside the review functions, execute revoked from every role |
-| `decide_property_case` | этап 1, внутренний |
 | `decide_signal_finding` | decision rules of the classify job (no task, dropped, duplicate, already fixed, auto); called inside apply_signal_findings, execute revoked from every role |
 | `decline_cleaning` | a cleaner declines her own cleaning on the phone, before starting it; a person's own move, never an integration's (owner, 2026-11-18) |
 | `default_host_id` | tenant default of host_id columns (single-company phase A); internal plumbing |
@@ -217,7 +240,7 @@
 | `guest_message_state` | Guest chats (docs/guest-chats.md), behind a switch: the switch and the ceilings the job asks first; money and counts are no API matter. |
 | `guest_message_target` | guest-message-text: what the function may read from the PMS for a person (the conversation's and the message's ids of a chat task or card, by role); service_role only, never a text; a guest's words never go to the API (forbidden guests:read_personal) |
 | `guest_messages_shown` | Guest chats (docs/guest-chats.md), behind a switch: whether chats are shown on «Качество объектов»; a helper of the panel's reads. |
-| `guest_signals_link_cleaning` | этап 1, внутренний |
+| `guest_signals_link_cleaning` | trigger: a new review is linked to the cleaning before its stay |
 | `guest_signals_touch` | trigger function: stamps updated_at of a review, only its month once the stay is cut |
 | `guest_stay_json` | helper: the stay of a guest signal as a task shows it (days while exact, months after the cut); execute revoked from every role |
 | `hand_back_cleaning` | body of decline_cleaning and interrupt_cleaning; executable by no client |
@@ -253,8 +276,7 @@
 | `kb_translations_version` | trigger function: a translation written or removed makes a version of its article |
 | `kb_write_translations` | write helper of save_kb_article/restore_kb_revision: replaces an article's translations; execute revoked from clients |
 | `launch_resolution_plan` | the manager launches a plan in the panel; the public resource comes with stage 6 of the plan |
-| `link_property_case_problem` | этап 1, внутренний |
-| `link_review_cleaning` | этап 1, внутренний |
+| `link_review_cleaning` | links a review to the cleaning before its stay; called by the trigger and the one-off load; the link stays out of API v1 (privacy: no comparison of cleaners) |
 | `list_api_key_events` | forbidden: api_keys:manage - keys are made, changed and revoked by an admin in the panel, never through the API. |
 | `list_api_keys` | forbidden: api_keys:manage - keys are made, changed and revoked by an admin in the panel, never through the API. |
 | `lock_cleaning_for_time` | helper of set_cleaning_time and clear_cleaning_time: their checks and the row lock; execute revoked from clients |
@@ -304,33 +326,33 @@
 | `problem_theme` | the panel read of a task theme; the public resource comes with stage 6 of the plan |
 | `problem_title_max_length` | validation limit constant of report_problem/update_problem |
 | `problems_critical_follows_priority` | trigger function: a task taken below high is no longer critical (the level above high) |
-| `property_case_area` | этап 1, внутренний |
-| `property_case_area_aspects` | этап 1, внутренний |
-| `property_case_day` | этап 1, внутренний |
-| `property_case_detail` | этап 1, внутренний |
-| `property_case_event` | этап 1, внутренний |
-| `property_case_guard` | этап 1, внутренний |
-| `property_case_level` | этап 1, внутренний |
-| `property_case_on_problem` | этап 1, внутренний |
-| `property_case_on_step` | этап 1, внутренний |
-| `property_case_problem_key` | этап 1, внутренний |
-| `property_case_refresh` | этап 1, внутренний |
-| `property_case_row` | этап 1, внутренний |
-| `property_case_rules` | этап 1, внутренний |
-| `property_case_same_item` | этап 1, внутренний |
-| `property_case_stays` | этап 1, внутренний |
-| `property_case_stuck` | этап 1, внутренний |
-| `property_case_take` | этап 1, внутренний |
-| `property_case_units` | этап 1, внутренний |
-| `property_case_watch_plan` | этап 1, внутренний |
-| `property_case_work` | этап 1, внутренний |
-| `property_cases_of_place` | этап 1, внутренний |
-| `property_cases_problem_trigger` | этап 1, внутренний |
-| `property_cases_problems_trigger` | этап 1, внутренний |
-| `property_cases_start` | этап 1, внутренний |
-| `property_cases_steps_trigger` | этап 1, внутренний |
-| `property_cases_sweep` | этап 1, внутренний |
-| `property_cases_tasks_trigger` | этап 1, внутренний |
+| `property_case_area` | pure rule: the area of a theme; called inside the case functions |
+| `property_case_area_aspects` | pure rule: the review aspects of an area; called inside the case functions |
+| `property_case_day` | pure helper: the company's day of a moment (Europe/Prague) |
+| `property_case_event` | writes a line of a case's journal; called inside the case functions, execute revoked from every role |
+| `property_case_guard` | the office check of the case functions, execute revoked from every role |
+| `property_case_level` | a case's urgency from its tasks and category; called inside the case functions |
+| `property_case_on_problem` | a task's way into its case, from the triggers; execute revoked from every role |
+| `property_case_on_step` | a plan step's way into its case, from the triggers; execute revoked from every role |
+| `property_case_problem_key` | the key (theme or category) of a task's case; called inside the case functions |
+| `property_case_refresh` | re-reads a case's state from what it holds; called inside the case functions and the night |
+| `property_case_row` | a case as the panel lists it; read inside the panel and API functions, execute revoked from every role |
+| `property_case_rules` | the numbers of the case rules; read inside the case functions (docs/property-cases.md) |
+| `property_case_same_item` | whether a broad theme's task is the same item (room, category); called inside the case functions |
+| `property_case_signal_days` | the days of a case's signals with their precision; read inside property_case_row |
+| `property_case_source_rows` | the sources of a case; read inside the panel and API functions |
+| `property_case_stays` | stays of a house between two days; called inside the case functions |
+| `property_case_stuck` | why a case waits too long; read inside the case functions |
+| `property_case_take` | takes the units of a key into its case; called inside the case functions and the night |
+| `property_case_units` | the signals and work of a key; called inside the case functions |
+| `property_case_watch_plan` | pure rule: the days and stays of a watch; read inside the case functions |
+| `property_case_work` | a case's work and its proof; called inside the case functions |
+| `property_cases_problem_trigger` | trigger: a task moves its case |
+| `property_cases_problems_trigger` | trigger: a theme of a task moves its case |
+| `property_cases_start` | the company's start of the cases (a one-off, by the owner's word); execute revoked from every role |
+| `property_cases_steps_trigger` | trigger: a plan step moves its case |
+| `property_cases_sweep` | the nightly pass over the cases (job refresh-property-cases); execute revoked from every role |
+| `property_cases_tasks_trigger` | trigger: a task's repair work moves its case |
 | `property_id_for_unit` | Hostaway sync, Hostaway stays the source of truth: maps a listingUnit to its properties.id |
 | `property_maintenance_tasks` | panel listing-card read of repairs; the same rows come from GET /v1/cleanings filtered by property |
 | `property_open_cleanings` | panel confirmation figure before set_property_status; derivable from GET /v1/cleanings |
@@ -361,6 +383,7 @@
 | `push_settle` | push plumbing: constant of the push queue and sender |
 | `push_timezone` | push plumbing: constant of the push queue and sender |
 | `push_tokens_per_person` | push plumbing: constant of the push queue and sender |
+| `quality_area_scores` | reviews' scores by house and area; read inside quality_theme_board |
 | `quality_areas` | the panel read of problem areas; the public resource comes with stage 6 of the plan |
 | `quality_bounds` | internal helper of the panel reads: a window as days |
 | `quality_guard` | internal helper of the panel reads: the role and the window |
@@ -369,10 +392,19 @@
 | `quality_overview` | the panel read of property quality; the public resource comes with stage 6 of the plan |
 | `quality_place` | the panel read of property quality; the public resource comes with stage 6 of the plan |
 | `quality_place_rows` | internal helper of the panel reads |
+| `quality_priority_weights` | the weights of the priority, written once; read inside the priority and the panel answer |
+| `quality_review_aspects` | a review's scores of an area's aspects; read inside the source builders |
 | `quality_settled_to` | internal helper of the panel reads |
+| `quality_source_finding` | the reader's card of a review or chat about a theme; read inside the source builders |
+| `quality_source_lift` | pure helper: a source's task, room and category under the same keys |
+| `quality_source_review_json` | a review as a source shows it; read inside the source builders |
+| `quality_source_task_json` | a task as a source shows it; read inside the source builders |
+| `quality_theme_board` | a theme at each house with its priority; read inside the panel and API functions |
+| `quality_theme_priority` | a theme's priority at a house; read inside quality_theme_board |
 | `quality_theme_rows` | internal helper of the panel reads |
-| `queue_polled_conversations` | Guest chats (docs/guest-chats.md), behind a switch: the hourly poll's conversations join the queue; the job's own. |
+| `quality_theme_source_rows` | the sources of a theme; read inside the panel and API functions |
 | `queue_orphaned_media` | trigger: the file of a task_media row deleted before its purge waits in raw.task_media_orphans for purge-task-media; no client calls it |
+| `queue_polled_conversations` | Guest chats (docs/guest-chats.md), behind a switch: the hourly poll's conversations join the queue; the job's own. |
 | `record_push_receipts` | push plumbing: send-push stores Expo receipts, service_role only |
 | `record_push_results` | push plumbing: send-push settles sent groups and tickets, service_role only |
 | `record_signal_feedback` | helper of the manager's levers: writes one verdict on a finding to signal_feedback, no text; execute revoked from every role |
@@ -380,7 +412,7 @@
 | `refresh_category_themes` | the nightly quality refresh and a one-off binding script set the themes of catalogue tasks by their category; execute revoked from clients |
 | `refresh_property_quality` | the nightly job of property quality |
 | `refresh_quality_areas` | the nightly job of property quality |
-| `refresh_review_cleaning_links` | этап 1, внутренний |
+| `refresh_review_cleaning_links` | the night's second look at links not closed yet; execute revoked from every role |
 | `register_push_token` | forbidden: push tokens (the signed-in phone registers its Expo token) |
 | `release_push_token` | forbidden: integrations:read_secrets - push device tokens; a signed-out phone lets go of its token without a session (the one anon grant) |
 | `release_work_of_inactive` | staff-deactivation cascade called by the profiles trigger; execute revoked from clients |
@@ -404,7 +436,8 @@
 | `resolve_signal_reservation` | the booking of a guest signal from the PMS's id, inside the company (one branch a provider); execute revoked from every role |
 | `restore_cleaning` | the office returns a cleaning it cancelled, in the panel; not in API v1 by the owner's word of 2026-11-18 |
 | `review_load_state` | PMS sync (sync-guest-signals): which parts of the reviews read are still missing, flags only, service_role only |
-| `review_score_is_bad` | этап 1, внутренний |
+| `review_score_is_bad` | pure rule: a bad aspect score (Airbnb 3 stars and less, Booking 5 and less) |
+| `review_score_is_top` | pure rule: the top aspect score (10 of 2 to 10) |
 | `review_text_allowed` | privacy rule: whether a review may keep a text (stay from the texts' line - the guest notice's day or the day texts first went on - hidden, archive, 18 months); execute revoked from every role |
 | `revoke_api_key` | forbidden: api_keys:manage - keys are made, changed and revoked by an admin in the panel, never through the API. |
 | `save_board_tab_order` | a person's own order of the board tabs in the panel: her layout, not the company's data |
@@ -492,7 +525,7 @@
 
 ## Таблицы и представления
 
-### Выставлено в API v1 — 13
+### Выставлено в API v1 — 16
 
 | Имя | Право | Операции |
 | --- | --- | --- |
@@ -504,6 +537,9 @@
 | `problems` | `tasks:read` | `listTasks`, `getTask`, `createTask`, `assignTask` |
 | `profiles` | `staff:read` | `listStaff`, `getStaffMember` |
 | `properties` | `properties:read` | `listProperties`, `getProperty` |
+| `property_case_events` | `quality:read` | `getCase` |
+| `property_case_links` | `quality:read` | `getCase`, `listCaseSources` |
+| `property_cases` | `quality:read` | `listCases`, `getCase` |
 | `reservation_units` | `bookings:read` | `listBookings`, `getBooking` |
 | `reservations` | `bookings:read` | `listBookings`, `getBooking` |
 | `task_closings` | `cleanings:read` | `listCleanings`, `getCleaning`, `assignCleaning` |
@@ -536,7 +572,7 @@
 | `workflow_steps` | `checklists:read` | steps of a process template |
 | `workflow_templates` | `checklists:read` | process templates a cleaning follows |
 
-### Внутреннее — 34
+### Внутреннее — 31
 
 | Имя | Причина |
 | --- | --- |
@@ -559,9 +595,6 @@
 | `problem_additions` | API v1 adds nothing for this (owner 2026-11-26): the office batches of photos and videos on a task and the closing comment link; the files are task_media rows owned by the batch, which listTaskMedia does not return (it reads the report files by problem_id) |
 | `problem_categories` | CLIENT:Wagnerstays reporting aid (owner 2026-11-14): the catalogue a cleaner picks a task's category from on the phone, and the office from the panel's New task form (owner 2026-11-20), when hosts.problem_report_mode is catalog; both file through report_problem p_category_id, which API v1 does not take: by the owner's word of 2026-11-20 the API adds nothing and creates typed tasks only; loaded by a one-off script, no editor yet; a task's category reaches the API with Task when the catalogue gets an editor |
 | `problem_themes` | the theme of a problem, beside it |
-| `property_case_events` | этап 1, внутренний |
-| `property_case_links` | этап 1, внутренний |
-| `property_cases` | этап 1, внутренний |
 | `property_internal_notes` | office-only note of a listing ("never leaves the manager panel"); free text that may hold access details |
 | `property_month_stats` | stays and nights by month, read from the PMS |
 | `push_preferences` | push plumbing: a person's own muted push events, read only by herself |
@@ -570,7 +603,7 @@
 | `report_properties` | A view for the phone: the properties a person may report on; GET /v1/properties serves a key. |
 | `resolution_plan_steps` | steps of a plan; the panel reads through functions; the public resource comes with stage 6 of the plan |
 | `resolution_plans` | plans of resolution; the panel reads through functions; the public resource comes with stage 6 of the plan |
-| `review_cleaning_links` | этап 1, внутренний |
+| `review_cleaning_links` | the link of a review to the cleaning before its stay: managers and admins in the panel only, never through API v1 (privacy, docs/property-cases.md §5) |
 | `signal_feedback` | the managers' verdicts on the readers' findings, without text: the readers' calibration; no client grants |
 | `signal_settings` | admin gates of tasks-from-guest-signals by kind (texts and their first day, the deferred guest notice date, model ceiling, auto kinds and ceiling); read only by the panel card that writes it through update_signal_settings, forbidden: data:destroy |
 | `task_off_notes` | the words of a cancel or a hand-back of a cleaning, the office's alone; given through task_offs in the panel, not in API v1 by the owner's word of 2026-11-18 |

@@ -105,7 +105,7 @@ Deno.test("the spec lists every problem code the handler can answer, at its stat
 });
 
 /** The writes that make something: they answer 201. */
-const CREATES: ReadonlySet<string> = new Set(["createTask", "createBoardCard"]);
+const CREATES: ReadonlySet<string> = new Set(["createTask", "createBoardCard", "createCaseTask"]);
 
 Deno.test("each operation documents its success and the errors every request can meet", () => {
   for (const route of ROUTES) {
@@ -192,6 +192,45 @@ const BOARD_CARD = {
   property_id: 123456, assignee_id: UUID, created_by: UUID, steps_done: 1, steps_total: 2,
   archived: false, deleted: false, moved_at: TS, archived_at: null, deleted_at: null, created_at: TS, updated_at: TS,
 };
+// A returned case on watch before, stuck by its returns; its sources are metadata only.
+const CASE = {
+  id: UUID, property_id: 123456, theme: "wifi", category_id: null, area: "tech", state: "returned",
+  is_current: true, severity: "normal", critical: false, opened_at: TS, opened_by_rule: "repeat",
+  first_signal: { on: "2026-10-01", precision: "month" }, last_signal: { on: "2026-11-23", precision: "week" },
+  signals: 4, signals_by_kind: { review: 1, score: 0, message: 2, task: 1, comment: 0 },
+  work: 1, open_work: 0, first_action_at: TS, fixed_at: TS, fix_evidence: "confirmed",
+  watch_until: "2026-12-05", watch_days: 28, watch_stays_needed: 4, watch_stays_seen: 1, watch_extended: false,
+  resolved_at: null, resolved_note: null, returns: 2, last_returned_at: TS, decision_reason: null,
+  decided_at: null, decided_by: null, review_on: null,
+  stuck: { reason: "returns", level: "normal", since: null, hours: null, returns: 2, review_on: null },
+  backfill: false, created_at: TS, updated_at: TS,
+};
+const SOURCE = {
+  id: "l:10", kind: "review", by_score: false, property_id: 123456, room_id: null, channel: "booking",
+  on: "2026-10-01", precision: "month", theme: "wifi", severity: "high", critical: false, rating: 6,
+  aspects: { facilities: 4 }, subject: "internet_tv", finding_kind: "repair", category_id: null,
+  task_id: UUID, task_status: "resolved", cleaning_id: null, plan_id: null, plan_step_id: null, step_kind: null,
+  link: { source: "auto", excluded: false, caused_return: true, is_signal: true, is_work: false },
+};
+const CASE_DETAIL = {
+  ...CASE,
+  events: [{ id: 1, kind: "returned", at: TS, actor_id: null, backfill: false, params: { unit: "review", returns: 2 } }],
+  sources: [SOURCE],
+  plans: [{
+    id: UUID, title: "Wi-Fi", status: "launched", launched_at: TS, created_at: TS,
+    steps: [{ id: UUID, kind: "repair", title: "New router", assignee_id: UUID, due_on: "2026-12-02", launched_at: TS, decided_at: null, task_id: UUID }],
+  }],
+};
+const QUALITY_THEME = {
+  theme: "wifi", area: "tech", signals_90: 3, signals_12m: 7,
+  places: [{
+    property_id: 123456, signals_90: 3, signals_12m: 7, signals_by_kind: { review: 4, message: 2, task: 1, comment: 0 },
+    last_signal: { on: "2026-11-23", precision: "week" }, rated: 12, bad: 3, top: 5, bad_share: 0.25, top_share: 0.417,
+    scores_below_portfolio: true, case: { id: UUID, state: "returned", returns: 2, critical: false, stuck: true },
+    critical: false, high: true,
+    priority: { score: 14, parts: { critical: 2, signals: 3, returns: 4, scores: 3, stuck: 3 } },
+  }],
+};
 const ANSWERS: Record<string, unknown> = {
   api_v1_get_me: {
     key: { id: UUID, name: "Agent", prefix: "woom_BBBBBBB", preset: "read_only", scopes: ["cleanings:read"], property_ids: null, expires_at: null, created_at: TS },
@@ -219,6 +258,15 @@ const ANSWERS: Record<string, unknown> = {
   api_v1_list_boards: [{ ...BOARD, _sort: "2026-10-28T09:15:00.1+00:00" }],
   api_v1_list_board_cards: [{ ...BOARD_CARD, _sort: "2026-10-28T09:15:00.1+00:00" }],
   api_v1_create_board_card: { status: 201, body: BOARD_CARD, replayed: false },
+  api_v1_list_cases: [{ ...CASE, _sort: "2026-10-28T09:15:00.1+00:00" }],
+  api_v1_get_case: CASE_DETAIL,
+  api_v1_list_case_sources: [SOURCE],
+  api_v1_list_quality_themes: [QUALITY_THEME],
+  api_v1_list_quality_sources: [{ ...SOURCE, link: null }],
+  api_v1_decide_case: { status: 200, body: CASE_DETAIL, replayed: false },
+  api_v1_link_case_task: { status: 200, body: CASE_DETAIL, replayed: false },
+  api_v1_unlink_case_task: { status: 200, body: CASE_DETAIL, replayed: false },
+  api_v1_create_case_task: { status: 201, body: { task_id: UUID, case: CASE_DETAIL }, replayed: false },
 };
 const BODIES: Record<string, unknown> = {
   assignCleaning: { assignee_id: UUID },
@@ -228,7 +276,17 @@ const BODIES: Record<string, unknown> = {
     board_title: "Renovation", column_name: "Waiting for parts", title: "Order tiles", due_on: "2026-12-04",
     color: "teal", property_id: 123456, steps: ["Measure", "Ask for a quote"],
   },
+  decideCase: { action: "accept", reason: "planned_later", review_on: "2027-01-15" },
+  linkCaseTask: { task_id: UUID },
+  unlinkCaseTask: { task_id: UUID },
+  createCaseTask: { title: "Check the router", priority: "critical", due_on: "2026-12-02" },
 };
+
+/** The sample a required query parameter gets (listQualitySources asks for its theme). */
+function requiredQuery(route: (typeof ROUTES)[number]): string {
+  const required = route.params.filter((p) => p.required && p.name !== "id");
+  return required.length === 0 ? "" : `?${required.map((p) => `${p.name}=wifi`).join("&")}`;
+}
 
 const handler = createApiHandler({
   pepper: PEPPER,
@@ -250,7 +308,7 @@ function requestFor(route: (typeof ROUTES)[number]): Request {
     headers["Content-Type"] = "application/json";
     headers["Idempotency-Key"] = "contract";
   }
-  return new Request(`http://x/api${path}`, {
+  return new Request(`http://x/api${path}${requiredQuery(route)}`, {
     method: route.method,
     headers,
     body: route.method === "POST" ? JSON.stringify(BODIES[route.operationId]) : undefined,
@@ -305,6 +363,21 @@ Deno.test("a critical task fits the Task schema; priority critical is taken to c
 
   const refused = await recording(new Request("http://x/api/v1/tasks?priority=urgent", { headers: auth }));
   assertEquals(refused.status, 400);
+});
+
+// Owner, 2026-11-29: the cases and their sources go through the API as metadata — never a guest's
+// words, a name, a booking or the id of a review. The schemas forbid any other field
+// (additionalProperties: false), so a field that is not there cannot be answered.
+Deno.test("the quality answers carry no guest's words, names, bookings or review ids", () => {
+  const schemas = (spec.components as Json).schemas as Record<string, Json>;
+  const banned =
+    /(^|_)(text|texts|title|name|names|summary|guest|guests|booking|reservation|email|phone)(_|$)|^signal_id$/;
+  for (const id of ["Case", "CaseDetail", "CaseEvent", "CaseStuck", "QualitySource", "QualityTheme", "QualityThemePlace"]) {
+    const schema = schemas[id];
+    assertEquals(schema.additionalProperties, false, id);
+    const fields = Object.keys((schema.properties ?? {}) as Json);
+    assertEquals(fields.filter((field) => banned.test(field)), [], id);
+  }
 });
 
 Deno.test("problems fit the Problem schema", async () => {

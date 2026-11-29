@@ -429,6 +429,57 @@ async function contract(k: Record<string, string>): Promise<number> {
   await call("custom reads no board", "/v1/boards", "/v1/boards", auth(k.custom), 403, "insufficient-scope");
   await call("another company's board", "/v1/boards/{id}/cards", `/v1/boards/${STAND_BOARD}/cards`, auth(k.other), 404, "not-found");
 
+  // Property quality (20261129120000): cases, their sources, the themes by property, the office's
+  // decisions and a task from a case — metadata only, every answer against its schema.
+  const cases = await call("open cases", "/v1/cases", "/v1/cases?limit=3", auth(k.read_only), 200);
+  if (typeof cases?.next_cursor === "string") {
+    await call("open cases, page 2", "/v1/cases", `/v1/cases?limit=3&cursor=${cases.next_cursor}`, auth(k.read_only), 200);
+  }
+  await call("stuck cases", "/v1/cases", "/v1/cases?stuck=true&limit=2", auth(k.read_only), 200);
+  await call("returned and new cases of an area", "/v1/cases", "/v1/cases?state=returned,new&area=tech&limit=2", auth(k.read_only), 200);
+  await call("custom reads no case", "/v1/cases", "/v1/cases", auth(k.custom), 403, "insufficient-scope");
+  const current = ((cases?.data ?? []) as Json[]).find((c) => c.is_current === true);
+  let oneCase: Json | null = null;
+  if (current !== undefined) {
+    const caseId = String(current.id);
+    oneCase = await call("a case", "/v1/cases/{id}", `/v1/cases/${caseId}`, auth(k.read_only), 200);
+    await call("a case's reviews and tasks", "/v1/cases/{id}/sources", `/v1/cases/${caseId}/sources?kind=review,task`, auth(k.read_only), 200);
+    await call("another company's case", "/v1/cases/{id}", `/v1/cases/${caseId}`, auth(k.other), 404, "not-found");
+    await call("read only decides nothing", "/v1/cases/{id}/decide", `/v1/cases/${caseId}/decide`, write(k.read_only, { action: "dismiss", reason: "duplicate" }, "stand-8"), 403, "insufficient-scope");
+    await call("an acceptance needs its reason", "/v1/cases/{id}/decide", `/v1/cases/${caseId}/decide`, write(k.operator, { action: "accept" }, "stand-9"), 422, "rejected");
+    const made = await call("a task from a case", "/v1/cases/{id}/tasks", `/v1/cases/${caseId}/tasks`, write(k.operator, { title: "API stand: check it", priority: "normal" }, "stand-10"), 201);
+    const taskId = (made?.data as Json | undefined)?.task_id;
+    if (typeof taskId === "string") {
+      await call("a task taken out of the case", "/v1/cases/{id}/unlink-task", `/v1/cases/${caseId}/unlink-task`, write(k.operator, { task_id: taskId }, "stand-11"), 200);
+      await call("and linked back", "/v1/cases/{id}/link-task", `/v1/cases/${caseId}/link-task`, write(k.operator, { task_id: taskId }, "stand-12"), 200);
+    } else {
+      failures += 1;
+      console.log("FAIL the task made from a case has no id");
+    }
+    await call("a case dismissed", "/v1/cases/{id}/decide", `/v1/cases/${caseId}/decide`, write(k.operator, { action: "dismiss", reason: "duplicate" }, "stand-13"), 200);
+    await call("a decided case refuses another decision", "/v1/cases/{id}/decide", `/v1/cases/${caseId}/decide`, write(k.operator, { action: "dismiss", reason: "duplicate" }, "stand-14"), 409, "conflict");
+  } else {
+    console.log("note the stand has no current case: decisions not checked");
+  }
+  const theme = String(((cases?.data ?? []) as Json[]).find((c) => typeof c.theme === "string")?.theme ?? "wifi");
+  await call("the themes by property", "/v1/quality/themes", `/v1/quality/themes?theme=${theme}`, auth(k.read_only), 200);
+  await call("every theme", "/v1/quality/themes", "/v1/quality/themes", auth(k.read_only), 200);
+  const sources = await call("a theme's sources", "/v1/quality/sources", `/v1/quality/sources?theme=${theme}&limit=5`, auth(k.read_only), 200);
+  if (typeof sources?.next_cursor === "string") {
+    await call("a theme's sources, page 2", "/v1/quality/sources", `/v1/quality/sources?theme=${theme}&limit=5&cursor=${sources.next_cursor}`, auth(k.read_only), 200);
+  }
+  await call("sources need a theme", "/v1/quality/sources", "/v1/quality/sources", auth(k.read_only), 400, "invalid-request");
+  // Nothing a guest wrote, no names, no bookings, no review's id or stay's day in the journal: the
+  // schemas allow no such field, and no word slips in. A journal's "evidence" is a code of the fix.
+  const said = JSON.stringify([cases, sources, oneCase]);
+  if (
+    /public_text|private_text|full_name|reservation|"summary"|"signal_id"|"issue_fact_id"|"task_step_id"|"day"/.test(said) ||
+    /"evidence":"(?!confirmed"|no_photo"|office_only")/.test(said)
+  ) {
+    failures += 1;
+    console.log("FAIL a quality answer carries a guest's words, a name or a booking");
+  }
+
   console.log(`${checked - failures}/${checked} answers fit the spec`);
   return failures;
 }
