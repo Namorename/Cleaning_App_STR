@@ -78,6 +78,14 @@ export function caseNextLine(
           latest: short(addDays(dayOf(row.fixed_at), MAX_WATCH_DAYS)),
         });
       }
+      // A house of many rooms passes more stays than the watch asks: then only the days are left.
+      if (seen >= needed) {
+        return t('panel.quality.cases.next.watchingStaysDone', {
+          until: row.watch_until === null ? '' : short(row.watch_until),
+          seen,
+          needed,
+        });
+      }
       return t('panel.quality.cases.next.watching', {
         until: row.watch_until === null ? '' : short(row.watch_until),
         left: Math.max(needed - seen, 0),

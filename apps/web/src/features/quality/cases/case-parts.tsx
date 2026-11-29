@@ -1,11 +1,11 @@
 'use client';
 
-import { dayOfInstant, type Tone } from '@str-ops/shared';
+import { dayOfInstant, type Language, type Tone } from '@str-ops/shared';
 import { useTranslation } from 'react-i18next';
 
 import { Badge } from '@/components/ui/badge';
 import { TONE_BADGE, TONE_MARK_BG } from '@/lib/design/tone-classes';
-import { formatDateTime } from '@/lib/format-date';
+import { formatDateTime, formatDay } from '@/lib/format-date';
 import { useLanguage } from '@/lib/use-language';
 import { cn } from '@/lib/utils';
 
@@ -84,6 +84,18 @@ const EVENT_TONE: Readonly<Partial<Record<CaseEvent['kind'], Tone>>> = {
  * The timeline of a case, oldest first: what was said, what was done and by whom, the watch and how
  * it ended. Words only of codes and numbers — no guest's text; a loaded line says so.
  */
+/** Units known to the day only: a review's time is cut, so its line names the day it speaks of. */
+const DAY_ONLY_UNITS: ReadonlySet<string> = new Set(['review', 'score']);
+
+function EventTime({ event, language }: { event: CaseEvent; language: Language }) {
+  const unit = typeof event.params.unit === 'string' ? event.params.unit : null;
+  const day = typeof event.params.day === 'string' ? event.params.day : null;
+  if (unit !== null && DAY_ONLY_UNITS.has(unit) && day !== null) {
+    return <time dateTime={day}>{formatDay(day, language)}</time>;
+  }
+  return <time dateTime={event.at}>{formatDateTime(event.at, language)}</time>;
+}
+
 export function CaseTimeline({ detail }: { detail: CaseDetail }) {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -103,7 +115,7 @@ export function CaseTimeline({ detail }: { detail: CaseDetail }) {
           <div className="flex min-w-0 flex-col gap-0.5">
             <p className="text-sm break-words">{eventLine(event, detail, t, language)}</p>
             <p className="text-xs text-muted-foreground">
-              <time dateTime={event.at}>{formatDateTime(event.at, language)}</time>
+              <EventTime event={event} language={language} />
               {event.actor_name === null ? null : ` · ${event.actor_name}`}
               {event.backfill ? ` · ${t('panel.quality.cases.events.loaded')}` : null}
             </p>

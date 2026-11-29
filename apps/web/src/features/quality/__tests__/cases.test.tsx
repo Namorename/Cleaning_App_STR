@@ -236,6 +236,19 @@ describe('the words of a case', () => {
     );
   });
 
+  test('a house of many rooms with more stays than asked says only its days are left', () => {
+    const row = rowOf({
+      state: 'watching',
+      watch_until: '2026-12-03',
+      watch_stays_needed: 3,
+      watch_stays_seen: 17,
+      fixed_at: '2026-11-19T10:00:00Z',
+    });
+    expect(caseNextLine(row, t, 'ru', TODAY)).toBe(
+      'Решится 03.12, если не будет новых сигналов · заездов уже достаточно (17, нужно 3)',
+    );
+  });
+
   test('a resolved case says whether it held the first time', () => {
     expect(
       caseNextLine(
@@ -391,6 +404,37 @@ describe('the page of a case', () => {
     expect(
       within(journal).getByText('Принят без исправления · вне нашего влияния'),
     ).toBeInTheDocument();
+    expect(
+      within(journal)
+        .getAllByRole('time')
+        .map((time) => time.getAttribute('datetime')),
+    ).toContain('2026-11-14T20:04:00Z');
+  });
+
+  test('a review is known to the day only: its line names the day it speaks of, not a midnight', () => {
+    const review = {
+      id: 9,
+      kind: 'signal' as const,
+      at: '2026-09-30T22:00:00Z',
+      actor_name: null,
+      backfill: true,
+      params: {
+        unit: 'review',
+        day: '2026-10-19',
+        signal_id: 's0000000-0000-4000-8000-000000000001',
+      },
+    };
+    state.detail = { data: detailOf({ events: [review] }), isError: false, error: null };
+    render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
+    const journal = screen.getByRole('region', { name: 'Лента случая' });
+    const [time] = within(journal).getAllByRole('time');
+    expect(time).toHaveAttribute('datetime', '2026-10-19');
+    expect(time.textContent).not.toMatch(/00:00/);
+  });
+
+  test('the place of the case links its task', () => {
+    state.detail = { data: detailOf(), isError: false, error: null };
+    render(<CaseView caseId="c0000000-0000-4000-8000-000000000001" />);
     const linked = screen.getByRole('region', { name: 'Что связано' });
     expect(within(linked).getByRole('link', { name: 'Нет горячей воды' })).toHaveAttribute(
       'href',
