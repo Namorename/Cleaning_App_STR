@@ -442,6 +442,27 @@ select pg_temp.office();
 select pg_temp.check('S9: set resolved where the rules erred, in the journal',
   row((pg_temp.case_of(900128003, 'kettle')).state, (pg_temp.case_of(900128003, 'kettle')).resolved_note,
       pg_temp.events((pg_temp.case_of(900128003, 'kettle')).id, 'state_set'))::text, '(resolved,manual,1)');
+select pg_temp.boss();
+select public.decide_property_case((pg_temp.case_of(900128003, 'kettle')).id, 'accept', 'property_feature');
+select pg_temp.office();
+select pg_temp.check('S9: a resolved case can be accepted: it is no longer «Решён»',
+  row((pg_temp.case_of(900128003, 'kettle')).state,
+      (pg_temp.case_of(900128003, 'kettle')).resolved_at is null)::text, '(accepted,t)');
+select pg_temp.check('S9: an accepted case waits quietly until its review day',
+  public.property_case_stuck((pg_temp.case_of(900128003, 'kettle')).id) is null, true);
+update public.property_cases set review_on = current_date - 1
+where id = (pg_temp.case_of(900128003, 'kettle')).id;
+select pg_temp.check('S9: on its review day it asks for an eye again',
+  public.property_case_stuck((pg_temp.case_of(900128003, 'kettle')).id) ->> 'reason', 'review_due');
+
+-- A case resolved by hand that was never fixed: a task after it brings it back, as a fixed one would.
+select pg_temp.boss();
+select public.decide_property_case((pg_temp.case_of(900128015, 'plumbing')).id, 'resolve');
+select pg_temp.office();
+select pg_temp.task(40, 900128015, 0.01, 'open', null, 'ca100002-0000-4000-8000-000000000000', null, 'high');
+select pg_temp.check('S9: a task after a resolve by hand with no fix brings the case back',
+  row((pg_temp.case_of(900128015, 'plumbing')).state, (pg_temp.case_of(900128015, 'plumbing')).returns)::text,
+  '(returned,1)');
 
 -- Links by hand are stronger than the night.
 select pg_temp.boss();
@@ -487,6 +508,21 @@ select pg_temp.check('the night run twice changes nothing the second time',
    from public.property_cases c where c.host_id = pg_temp.a()),
   (select row(cases, links, events)::text from counts1));
 
+-- One case that fails loses itself for the night, not the night (review 29.11).
+create function pg_temp.fail_heating() returns trigger language plpgsql as $fn$
+begin
+  if new.family_id = 900128002 then
+    raise exception 'test: this case fails';
+  end if;
+  return new;
+end $fn$;
+create trigger fail_heating before update on public.property_cases
+  for each row execute function pg_temp.fail_heating();
+select pg_temp.check('a failing case is counted and the night goes on',
+  (select (r ->> 'failed')::integer >= 1 and (r ->> 'keys')::integer > 1
+   from public.property_cases_sweep(pg_temp.a(), false) r), true);
+drop trigger fail_heating on public.property_cases;
+
 -- ---------------------------------------------------------------------------------- the start
 select pg_temp.check('the start refuses a company that has started',
   pg_temp.refusal($q$select public.property_cases_start('ca000000-0000-4000-8000-00000000000a')$q$), 'P0001');
@@ -498,5 +534,13 @@ select pg_temp.check('the start day is the company''s day (Prague), not the UTC 
   (now() at time zone 'Europe/Prague')::date);
 select pg_temp.check('the night job runs after the quality refresh, outside 03:00–04:40 UTC',
   (select j.schedule from cron.job j where j.jobname = 'refresh-property-cases'), '55 6 * * *');
+select pg_temp.check('the night serves every company that has started, not the default one only',
+  (select j.command from cron.job j where j.jobname = 'refresh-property-cases')
+    like '%from public.hosts h where h.property_cases_since is not null%', true);
+select pg_temp.check('a trigger waits for a locked case 2 s at most, then leaves it to the night',
+  (select count(*)::integer from pg_proc p
+   where p.proname in ('property_cases_problem_trigger', 'property_cases_problems_trigger',
+                       'property_cases_tasks_trigger', 'property_cases_steps_trigger')
+     and 'lock_timeout=2s' = any (p.proconfig)), 4);
 
 rollback;

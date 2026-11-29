@@ -119,6 +119,12 @@ begin
   if not found then
     return null;
   end if;
+  -- A booking named by the one-off must be of the review's house: a wrong match links nothing.
+  if v_signal.property_id is not null
+     and public.signal_place_family(v_booking.property_id)
+         is distinct from public.signal_place_family(v_signal.property_id) then
+    return null;
+  end if;
 
   -- The places the stay took: its rooms, else its listing.
   select coalesce(array_agg(u.property_id order by u.property_id), array[v_booking.property_id])

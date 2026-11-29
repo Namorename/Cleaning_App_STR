@@ -1,5 +1,5 @@
 {
-  "_comment": "Expected shapes of docs/rollout/property_cases_shape.sql (docs/rollout/property-cases-1128.md). before = the cloud at 20261126160000; after_links = after the push of 20261128120000; after = after the push of 20261128130000 (the local stand built from the files, 2026-11-29).",
+  "_comment": "Expected shapes of docs/rollout/property_cases_shape.sql (docs/rollout/property-cases-1128.md). before = the cloud at 20261126160000 (read 2026-11-29); after_links = after the push of 20261128120000; after = after the push of 20261128130000 (a throwaway database built from the files, 2026-11-29; the local stand reads the same).",
   "before": {
     "head": "20261126160000",
     "purge": "b052eb13",
@@ -13,7 +13,7 @@
   "after_links": {
     "head": "20261128120000",
     "purge": "0128e9f1",
-    "functions": "guest_signals_link_cleaning a068a594 true -; link_review_cleaning 3be0879f true -; refresh_review_cleaning_links 23a98693 true -; review_score_is_bad c3ca419a false authenticated",
+    "functions": "guest_signals_link_cleaning a068a594 true -; link_review_cleaning bfdf1a16 true -; refresh_review_cleaning_links 23a98693 true -; review_score_is_bad c3ca419a false authenticated",
     "tables": "review_cleaning_links true authenticated:SELECT 1",
     "types": "review_cleaning_link_kind",
     "triggers": "guest_signals.guest_signals_link_cleaning",
@@ -23,7 +23,7 @@
   "after": {
     "head": "20261128130000",
     "purge": "0128e9f1",
-    "functions": "decide_property_case f5a21506 true authenticated; guest_signals_link_cleaning a068a594 true -; link_property_case_problem 1e895380 true authenticated; link_review_cleaning 3be0879f true -; property_case_area 7357e255 false authenticated; property_case_area_aspects df1a81ed false authenticated; property_case_day ab908c49 false authenticated; property_case_detail 2eb91fe2 true authenticated; property_case_event ae80be89 true -; property_case_guard 95ae65bd true -; property_case_level d6cf9d4e true -; property_case_on_problem 42dfecbb true -; property_case_on_step d3093500 true -; property_case_problem_key 78379454 true -; property_case_refresh af08b5ec true -; property_case_row 59b861e4 true -; property_case_rules d074b992 false authenticated; property_case_same_item d5075bb8 true -; property_case_stays 0776c5f6 true -; property_case_stuck 88d8b37c true -; property_case_take 09e13a21 true -; property_case_units 2504f5c7 true -; property_case_watch_plan 116d5b42 false authenticated; property_case_work 894f065f true -; property_cases_of_place 92404309 true authenticated; property_cases_problem_trigger d2ea9edb true -; property_cases_problems_trigger 2062b07a true -; property_cases_start df6334cc true -; property_cases_steps_trigger 82e38e5b true -; property_cases_sweep 9c098493 true -; property_cases_tasks_trigger 03890049 true -; refresh_review_cleaning_links 23a98693 true -; review_score_is_bad c3ca419a false authenticated",
+    "functions": "decide_property_case 37dea528 true authenticated; guest_signals_link_cleaning a068a594 true -; link_property_case_problem 1e895380 true authenticated; link_review_cleaning bfdf1a16 true -; property_case_area 7357e255 false authenticated; property_case_area_aspects df1a81ed false authenticated; property_case_day ab908c49 false authenticated; property_case_detail 2eb91fe2 true authenticated; property_case_event ae80be89 true -; property_case_guard 95ae65bd true -; property_case_level d6cf9d4e true -; property_case_on_problem 42dfecbb true -; property_case_on_step d3093500 true -; property_case_problem_key 78379454 true -; property_case_refresh bb26d86c true -; property_case_row 59b861e4 true -; property_case_rules d074b992 false authenticated; property_case_same_item d5075bb8 true -; property_case_stays 0776c5f6 true -; property_case_stuck 88d8b37c true -; property_case_take db243e3d true -; property_case_units 2b175f96 true -; property_case_watch_plan 116d5b42 false authenticated; property_case_work 894f065f true -; property_cases_of_place 92404309 true authenticated; property_cases_problem_trigger d2ea9edb true -; property_cases_problems_trigger 2062b07a true -; property_cases_start df6334cc true -; property_cases_steps_trigger 82e38e5b true -; property_cases_sweep 7c8da387 true -; property_cases_tasks_trigger 03890049 true -; refresh_review_cleaning_links 23a98693 true -; review_score_is_bad c3ca419a false authenticated",
     "tables": "property_case_events true authenticated:SELECT 1; property_case_links true authenticated:SELECT 1; property_cases true authenticated:SELECT 1; review_cleaning_links true authenticated:SELECT 1",
     "types": "property_case_area,property_case_event_kind,property_case_reason,property_case_state,review_cleaning_link_kind",
     "triggers": "guest_signals.guest_signals_link_cleaning,problem_themes.problem_themes_property_case,problems.problems_property_case,resolution_plan_steps.resolution_plan_steps_property_case,tasks.tasks_property_case",

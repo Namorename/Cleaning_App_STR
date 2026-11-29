@@ -174,6 +174,22 @@ create unique index property_case_links_fact on public.property_case_links (case
 create index property_case_links_case_idx on public.property_case_links (case_id);
 create index property_case_links_signal_idx on public.property_case_links (signal_id)
   where signal_id is not null;
+-- The deletes that cascade here (a task, a plan step, a step of a cleaning, a fact, a person) find
+-- their rows by these, not by a scan of every link.
+create index property_case_links_problem_idx on public.property_case_links (problem_id)
+  where problem_id is not null;
+create index property_case_links_plan_step_idx on public.property_case_links (plan_step_id)
+  where plan_step_id is not null;
+create index property_case_links_task_step_idx on public.property_case_links (task_step_id)
+  where task_step_id is not null;
+create index property_case_links_fact_idx on public.property_case_links (issue_fact_id)
+  where issue_fact_id is not null;
+create index property_case_links_linked_by_idx on public.property_case_links (linked_by)
+  where linked_by is not null;
+create index property_case_events_actor_idx on public.property_case_events (actor_id)
+  where actor_id is not null;
+create index property_cases_decided_by_idx on public.property_cases (decided_by)
+  where decided_by is not null;
 
 alter table public.property_cases enable row level security;
 alter table public.property_case_events enable row level security;
@@ -435,13 +451,13 @@ as $$
               else (select tk.scheduled_date + l.gap_days
                     from public.review_cleaning_links l
                     join public.tasks tk on tk.id = l.task_id
-                    where l.signal_id = g.id) end,
+                    where l.signal_id = g.id and tk.status <> 'cancelled') end,
          f.severity = 'high'
            and (public.property_case_rules() -> 'strong_review_groups') ? it.theme_group
            and exists (select 1 from jsonb_each_text(g.category_ratings) s(aspect, score)
                        where s.aspect = any (public.property_case_area_aspects(public.property_case_area(p_theme)))
-                         and s.score ~ '^[0-9.]+$'
-                         and public.review_score_is_bad(g.channel, s.score::numeric)),
+                         and public.review_score_is_bad(
+                               g.channel, case when s.score ~ '^[0-9.]+$' then s.score::numeric end)),
          true, true,
          null::bigint, null::uuid, f.severity, false, 'guest_review'
   from public.issue_facts f
@@ -496,7 +512,7 @@ as $$
   -- «Плохо» in the area's aspects of a review linked to the cleaning before its stay. It opens only
   -- «чистота», and only for a review no cleanliness label speaks for; elsewhere it can only return.
   select 'score', null::uuid, l.signal_id, null::uuid, null::uuid,
-         g.submitted_at, tk.scheduled_date + l.gap_days,
+         g.submitted_at, date_trunc('week', tk.scheduled_date + l.gap_days)::date,
          null::timestamptz, tk.scheduled_date + l.gap_days,
          false, true,
          p_theme = 'cleanliness'
@@ -511,12 +527,13 @@ as $$
   where p_theme is not null
     and l.host_id = p_host and l.family_id = p_family
     and l.link_kind in ('found', 'not_closed')
+    and tk.status <> 'cancelled'
     and tk.scheduled_date + l.gap_days >= p_from
     and not g.is_hidden
     and exists (select 1 from jsonb_each_text(l.ratings) s(aspect, score)
                 where s.aspect = any (public.property_case_area_aspects(public.property_case_area(p_theme)))
-                  and s.score ~ '^[0-9.]+$'
-                  and public.review_score_is_bad(l.channel, s.score::numeric))
+                  and public.review_score_is_bad(
+                        l.channel, case when s.score ~ '^[0-9.]+$' then s.score::numeric end))
 $$;
 
 -- ===================================================================================== the work
@@ -815,9 +832,11 @@ begin
         where id = v_case.id;
         perform public.property_case_event(v_case.id, 'resolved', v_resolved, null, p_backfill,
           jsonb_build_object('note', 'ok', 'seen', v_seen, 'returns', v_case.returns));
-      elsif v_day >= v_fix_day + (v_rules ->> 'max_watch_days')::integer then
-        v_resolved := least(v_at, ((v_fix_day + (v_rules ->> 'max_watch_days')::integer)::timestamp
-                                   at time zone 'Europe/Prague'));
+      -- Too few stays: resolved 60 days after the fix, or at the end of a watch the office extended
+      -- by hand beyond that.
+      elsif v_day >= greatest(v_fix_day + (v_rules ->> 'max_watch_days')::integer, v_case.watch_until) then
+        v_resolved := least(v_at, (greatest(v_fix_day + (v_rules ->> 'max_watch_days')::integer,
+                                            v_case.watch_until)::timestamp at time zone 'Europe/Prague'));
         update public.property_cases
         set state = 'resolved', resolved_at = v_resolved, resolved_note = 'few_stays'
         where id = v_case.id;
@@ -927,6 +946,7 @@ declare
   v_area     public.property_case_area := public.property_case_area(p_theme);
   v_seasonal boolean := coalesce((select t.is_seasonal from public.issue_themes t where t.code = p_theme), false);
   v_return   boolean;
+  v_fixed    timestamptz;
   v_broad    boolean := p_theme is not null and (public.property_case_rules() -> 'broad_themes') ? p_theme;
   v_member   boolean;
   p          jsonb;
@@ -987,13 +1007,15 @@ begin
     end if;
 
     if v_has_case then
-      -- A return: a new signal after the fix, on a watched case or within 90 days of «Решён».
-      v_return := v_case.state in ('watching', 'resolved') and v_case.fixed_at is not null
+      -- A return: a new signal after the fix, on a watched case or within 90 days of «Решён». A case
+      -- the office marked resolved by hand with no fix counts from that moment.
+      v_fixed := coalesce(v_case.fixed_at, v_case.resolved_at);
+      v_return := v_case.state in ('watching', 'resolved') and v_fixed is not null
         and case u.unit_kind
-              when 'task' then u.source <> 'plan' and u.after_at > v_case.fixed_at
-              when 'comment' then not v_broad and u.after_at > v_case.fixed_at
-              else coalesce(u.after_day >= public.property_case_day(v_case.fixed_at)
-                            or u.after_at > v_case.fixed_at, false)
+              when 'task' then u.source <> 'plan' and u.after_at > v_fixed
+              when 'comment' then not v_broad and u.after_at > v_fixed
+              else coalesce(u.after_day >= public.property_case_day(v_fixed)
+                            or u.after_at > v_fixed, false)
             end;
 
       if v_return and u.unit_kind = 'task' and u.source = 'staff' and v_broad
@@ -1156,6 +1178,7 @@ declare
   k        record;
   v_keys   integer := 0;
   v_cases  integer := 0;
+  v_failed integer := 0;
   v_links  integer;
 begin
   if v_since is null and not p_backfill then
@@ -1197,9 +1220,15 @@ begin
     order by 1, 2, 3
   loop
     v_keys := v_keys + 1;
-    if public.property_case_take(v_host, k.family, k.theme, k.category_id, p_backfill, v_from) is not null then
-      v_cases := v_cases + 1;
-    end if;
+    -- One key's error loses that key for the night, not the night: the next night takes it again.
+    begin
+      if public.property_case_take(v_host, k.family, k.theme, k.category_id, p_backfill, v_from) is not null then
+        v_cases := v_cases + 1;
+      end if;
+    exception when others then
+      v_failed := v_failed + 1;
+      raise warning 'cases of place % theme % not taken: %', k.family, coalesce(k.theme, k.category_id::text), sqlerrm;
+    end;
   end loop;
 
   -- Scores join a case of any theme of the area as a return: take them for every current case.
@@ -1208,12 +1237,17 @@ begin
     where c.host_id = v_host and c.state not in ('dismissed')
       and (c.is_current or c.state in ('watching'))
   loop
-    perform public.property_case_refresh(k.id, now(), p_backfill);
+    begin
+      perform public.property_case_refresh(k.id, now(), p_backfill);
+    exception when others then
+      v_failed := v_failed + 1;
+      raise warning 'case % not refreshed: %', k.id, sqlerrm;
+    end;
   end loop;
 
   v_links := public.refresh_review_cleaning_links(v_host);
   return jsonb_build_object('keys', v_keys, 'current_cases', v_cases, 'links_closed_since', v_links,
-                            'backfill', p_backfill);
+                            'backfill', p_backfill, 'failed', v_failed);
 end;
 $$;
 
@@ -1342,6 +1376,8 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
+-- A case locked by the night or the office: wait 2 s at most, then the night takes it (never block the write).
+set lock_timeout = '2s'
 as $$
 declare
   v_problem uuid := case when tg_op = 'DELETE' then old.problem_id else new.problem_id end;
@@ -1360,6 +1396,8 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
+-- A case locked by the night or the office: wait 2 s at most, then the night takes it (never block the write).
+set lock_timeout = '2s'
 as $$
 begin
   begin
@@ -1376,6 +1414,8 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
+-- A case locked by the night or the office: wait 2 s at most, then the night takes it (never block the write).
+set lock_timeout = '2s'
 as $$
 begin
   begin
@@ -1397,6 +1437,8 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
+-- A case locked by the night or the office: wait 2 s at most, then the night takes it (never block the write).
+set lock_timeout = '2s'
 as $$
 begin
   begin
@@ -1445,10 +1487,17 @@ declare
   v_since timestamptz;
 begin
   select * into v_case from public.property_cases c where c.id = p_case_id;
-  if not found or v_case.state in ('resolved', 'dismissed', 'accepted') then
+  if not found or v_case.state in ('resolved', 'dismissed') then
     return null;
   end if;
   v_level := case when v_case.critical then 'critical' else v_case.severity::text end;
+  -- Accepted without a fix: it asks for an eye again on its review day, and only then.
+  if v_case.state = 'accepted' then
+    if v_case.review_on is not null and v_case.review_on <= public.property_case_day(now()) then
+      return jsonb_build_object('reason', 'review_due', 'level', v_level, 'review_on', v_case.review_on);
+    end if;
+    return null;
+  end if;
 
   if exists (select 1 from public.property_case_links l join public.problems pr on pr.id = l.problem_id
              where l.case_id = p_case_id and not l.excluded
@@ -1691,9 +1740,11 @@ begin
     if p_review_on is not null and p_review_on <= current_date then
       raise exception 'The review day must be in the future' using hint = 'serverErrors.caseReviewDay';
     end if;
+    -- A resolved case may be accepted or dismissed too: it is no longer «Решён».
     update public.property_cases
     set state = 'accepted', decision = 'accepted', decision_reason = p_reason, decided_by = v_actor,
-        decided_at = now(), review_on = coalesce(p_review_on, current_date + 90), updated_at = now()
+        decided_at = now(), review_on = coalesce(p_review_on, current_date + 90),
+        resolved_at = null, resolved_note = null, updated_at = now()
     where id = p_case_id;
     perform public.property_case_event(p_case_id, 'accepted', now(), v_actor, false,
       jsonb_build_object('reason', p_reason, 'from', v_case.state,
@@ -1707,7 +1758,7 @@ begin
     end if;
     update public.property_cases
     set state = 'dismissed', decision = 'dismissed', decision_reason = p_reason, decided_by = v_actor,
-        decided_at = now(), is_current = false, updated_at = now()
+        decided_at = now(), is_current = false, resolved_at = null, resolved_note = null, updated_at = now()
     where id = p_case_id;
     perform public.property_case_event(p_case_id, 'dismissed', now(), v_actor, false,
       jsonb_build_object('reason', p_reason, 'from', v_case.state));
@@ -1885,5 +1936,5 @@ grant execute on function public.link_property_case_problem(uuid, uuid, boolean)
 select cron.schedule(
   'refresh-property-cases',
   '55 6 * * *',
-  $$select public.property_cases_sweep()$$
+  $$select public.property_cases_sweep(h.id) from public.hosts h where h.property_cases_since is not null$$
 );

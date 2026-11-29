@@ -10,9 +10,9 @@
 
 | | Выставлено | Запланировано | Внутреннее | Всего |
 | --- | --- | --- | --- | --- |
-| Функции | 24 | 47 | 355 | 426 |
-| Таблицы и представления | 13 | 21 | 30 | 64 |
-| Всего | 37 | 68 | 385 | 490 |
+| Функции | 24 | 47 | 388 | 459 |
+| Таблицы и представления | 13 | 21 | 34 | 68 |
+| Всего | 37 | 68 | 422 | 527 |
 
 ## Функции
 
@@ -97,7 +97,7 @@
 | `update_host_settings` | `settings:write` | writes the company's switches and video limits |
 | `update_problem` | `tasks:update` | the reporter corrects her own open task (problem) |
 
-### Внутреннее — 355
+### Внутреннее — 388
 
 | Имя | Причина |
 | --- | --- |
@@ -178,6 +178,7 @@
 | `create_signal_problem` | helper of approve_signal_finding/decide_signal_finding: inserts the task (problem) a finding asks for; execute revoked from every role |
 | `current_host_id` | auth/RLS helper: tenant of the caller |
 | `cut_signal_stay_links` | privacy cut: a settled review keeps only the month of its stay and loses the booking link (89-day rule); called inside the review functions, execute revoked from every role |
+| `decide_property_case` | этап 1, внутренний |
 | `decide_signal_finding` | decision rules of the classify job (no task, dropped, duplicate, already fixed, auto); called inside apply_signal_findings, execute revoked from every role |
 | `decline_cleaning` | a cleaner declines her own cleaning on the phone, before starting it; a person's own move, never an integration's (owner, 2026-11-18) |
 | `default_host_id` | tenant default of host_id columns (single-company phase A); internal plumbing |
@@ -216,6 +217,7 @@
 | `guest_message_state` | Guest chats (docs/guest-chats.md), behind a switch: the switch and the ceilings the job asks first; money and counts are no API matter. |
 | `guest_message_target` | guest-message-text: what the function may read from the PMS for a person (the conversation's and the message's ids of a chat task or card, by role); service_role only, never a text; a guest's words never go to the API (forbidden guests:read_personal) |
 | `guest_messages_shown` | Guest chats (docs/guest-chats.md), behind a switch: whether chats are shown on «Качество объектов»; a helper of the panel's reads. |
+| `guest_signals_link_cleaning` | этап 1, внутренний |
 | `guest_signals_touch` | trigger function: stamps updated_at of a review, only its month once the stay is cut |
 | `guest_stay_json` | helper: the stay of a guest signal as a task shows it (days while exact, months after the cut); execute revoked from every role |
 | `hand_back_cleaning` | body of decline_cleaning and interrupt_cleaning; executable by no client |
@@ -251,6 +253,8 @@
 | `kb_translations_version` | trigger function: a translation written or removed makes a version of its article |
 | `kb_write_translations` | write helper of save_kb_article/restore_kb_revision: replaces an article's translations; execute revoked from clients |
 | `launch_resolution_plan` | the manager launches a plan in the panel; the public resource comes with stage 6 of the plan |
+| `link_property_case_problem` | этап 1, внутренний |
+| `link_review_cleaning` | этап 1, внутренний |
 | `list_api_key_events` | forbidden: api_keys:manage - keys are made, changed and revoked by an admin in the panel, never through the API. |
 | `list_api_keys` | forbidden: api_keys:manage - keys are made, changed and revoked by an admin in the panel, never through the API. |
 | `lock_cleaning_for_time` | helper of set_cleaning_time and clear_cleaning_time: their checks and the row lock; execute revoked from clients |
@@ -300,6 +304,33 @@
 | `problem_theme` | the panel read of a task theme; the public resource comes with stage 6 of the plan |
 | `problem_title_max_length` | validation limit constant of report_problem/update_problem |
 | `problems_critical_follows_priority` | trigger function: a task taken below high is no longer critical (the level above high) |
+| `property_case_area` | этап 1, внутренний |
+| `property_case_area_aspects` | этап 1, внутренний |
+| `property_case_day` | этап 1, внутренний |
+| `property_case_detail` | этап 1, внутренний |
+| `property_case_event` | этап 1, внутренний |
+| `property_case_guard` | этап 1, внутренний |
+| `property_case_level` | этап 1, внутренний |
+| `property_case_on_problem` | этап 1, внутренний |
+| `property_case_on_step` | этап 1, внутренний |
+| `property_case_problem_key` | этап 1, внутренний |
+| `property_case_refresh` | этап 1, внутренний |
+| `property_case_row` | этап 1, внутренний |
+| `property_case_rules` | этап 1, внутренний |
+| `property_case_same_item` | этап 1, внутренний |
+| `property_case_stays` | этап 1, внутренний |
+| `property_case_stuck` | этап 1, внутренний |
+| `property_case_take` | этап 1, внутренний |
+| `property_case_units` | этап 1, внутренний |
+| `property_case_watch_plan` | этап 1, внутренний |
+| `property_case_work` | этап 1, внутренний |
+| `property_cases_of_place` | этап 1, внутренний |
+| `property_cases_problem_trigger` | этап 1, внутренний |
+| `property_cases_problems_trigger` | этап 1, внутренний |
+| `property_cases_start` | этап 1, внутренний |
+| `property_cases_steps_trigger` | этап 1, внутренний |
+| `property_cases_sweep` | этап 1, внутренний |
+| `property_cases_tasks_trigger` | этап 1, внутренний |
 | `property_id_for_unit` | Hostaway sync, Hostaway stays the source of truth: maps a listingUnit to its properties.id |
 | `property_maintenance_tasks` | panel listing-card read of repairs; the same rows come from GET /v1/cleanings filtered by property |
 | `property_open_cleanings` | panel confirmation figure before set_property_status; derivable from GET /v1/cleanings |
@@ -349,6 +380,7 @@
 | `refresh_category_themes` | the nightly quality refresh and a one-off binding script set the themes of catalogue tasks by their category; execute revoked from clients |
 | `refresh_property_quality` | the nightly job of property quality |
 | `refresh_quality_areas` | the nightly job of property quality |
+| `refresh_review_cleaning_links` | этап 1, внутренний |
 | `register_push_token` | forbidden: push tokens (the signed-in phone registers its Expo token) |
 | `release_push_token` | forbidden: integrations:read_secrets - push device tokens; a signed-out phone lets go of its token without a session (the one anon grant) |
 | `release_work_of_inactive` | staff-deactivation cascade called by the profiles trigger; execute revoked from clients |
@@ -372,6 +404,7 @@
 | `resolve_signal_reservation` | the booking of a guest signal from the PMS's id, inside the company (one branch a provider); execute revoked from every role |
 | `restore_cleaning` | the office returns a cleaning it cancelled, in the panel; not in API v1 by the owner's word of 2026-11-18 |
 | `review_load_state` | PMS sync (sync-guest-signals): which parts of the reviews read are still missing, flags only, service_role only |
+| `review_score_is_bad` | этап 1, внутренний |
 | `review_text_allowed` | privacy rule: whether a review may keep a text (stay from the texts' line - the guest notice's day or the day texts first went on - hidden, archive, 18 months); execute revoked from every role |
 | `revoke_api_key` | forbidden: api_keys:manage - keys are made, changed and revoked by an admin in the panel, never through the API. |
 | `save_board_tab_order` | a person's own order of the board tabs in the panel: her layout, not the company's data |
@@ -503,7 +536,7 @@
 | `workflow_steps` | `checklists:read` | steps of a process template |
 | `workflow_templates` | `checklists:read` | process templates a cleaning follows |
 
-### Внутреннее — 30
+### Внутреннее — 34
 
 | Имя | Причина |
 | --- | --- |
@@ -526,6 +559,9 @@
 | `problem_additions` | API v1 adds nothing for this (owner 2026-11-26): the office batches of photos and videos on a task and the closing comment link; the files are task_media rows owned by the batch, which listTaskMedia does not return (it reads the report files by problem_id) |
 | `problem_categories` | CLIENT:Wagnerstays reporting aid (owner 2026-11-14): the catalogue a cleaner picks a task's category from on the phone, and the office from the panel's New task form (owner 2026-11-20), when hosts.problem_report_mode is catalog; both file through report_problem p_category_id, which API v1 does not take: by the owner's word of 2026-11-20 the API adds nothing and creates typed tasks only; loaded by a one-off script, no editor yet; a task's category reaches the API with Task when the catalogue gets an editor |
 | `problem_themes` | the theme of a problem, beside it |
+| `property_case_events` | этап 1, внутренний |
+| `property_case_links` | этап 1, внутренний |
+| `property_cases` | этап 1, внутренний |
 | `property_internal_notes` | office-only note of a listing ("never leaves the manager panel"); free text that may hold access details |
 | `property_month_stats` | stays and nights by month, read from the PMS |
 | `push_preferences` | push plumbing: a person's own muted push events, read only by herself |
@@ -534,6 +570,7 @@
 | `report_properties` | A view for the phone: the properties a person may report on; GET /v1/properties serves a key. |
 | `resolution_plan_steps` | steps of a plan; the panel reads through functions; the public resource comes with stage 6 of the plan |
 | `resolution_plans` | plans of resolution; the panel reads through functions; the public resource comes with stage 6 of the plan |
+| `review_cleaning_links` | этап 1, внутренний |
 | `signal_feedback` | the managers' verdicts on the readers' findings, without text: the readers' calibration; no client grants |
 | `signal_settings` | admin gates of tasks-from-guest-signals by kind (texts and their first day, the deferred guest notice date, model ceiling, auto kinds and ceiling); read only by the panel card that writes it through update_signal_settings, forbidden: data:destroy |
 | `task_off_notes` | the words of a cancel or a hand-back of a cleaning, the office's alone; given through task_offs in the panel, not in API v1 by the owner's word of 2026-11-18 |

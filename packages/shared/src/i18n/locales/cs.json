@@ -1481,7 +1481,8 @@
           "no_action": "nikdo ho nevzal déle než {{hours}} h",
           "no_movement": "bez pohybu déle než {{hours}} h",
           "long_watch": "ověření se protahuje",
-          "returns": "vrátil se {{count}}×"
+          "returns": "vrátil se {{count}}×",
+          "review_due": "čas přezkoumat rozhodnutí"
         },
         "rule": {
           "task": "úkol zaměstnance",

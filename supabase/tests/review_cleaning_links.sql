@@ -143,6 +143,10 @@ insert into public.guest_signals (id, host_id, provider, kind, external_key, ext
 values (pg_temp.sig(9), pg_temp.h(), 'hostaway', 'review', encode(sha256('links9'::bytea), 'hex'), '900128501',
         900128501, 'booking', 9, '{"cleanliness": 7.5}', date_trunc('month', now()), false, false);
 set local session_replication_role = origin;
+select pg_temp.check('a booking of another house links nothing (a wrong match of the one-off)',
+  public.link_review_cleaning(pg_temp.sig(9), 900128602) is null
+  and not exists (select 1 from public.review_cleaning_links l where l.signal_id = pg_temp.sig(9)),
+  true);
 select pg_temp.check('a cut review is linked by the booking a one-off passes',
   public.link_review_cleaning(pg_temp.sig(9), 900128601)::text, 'found');
 select pg_temp.check('a review with no booking at all is left alone',

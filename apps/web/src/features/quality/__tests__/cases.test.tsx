@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { i18n } from '@/lib/i18n';
 
-import { caseNextLine, caseSteps, eventLine } from '../cases/case-words';
+import { caseNextLine, caseSteps, eventLine, stuckLine } from '../cases/case-words';
 import {
   caseDetailSchema,
   caseRowSchema,
@@ -304,6 +304,12 @@ describe('the words of a case', () => {
       'now',
       'later',
     ]);
+  });
+
+  test('an accepted case on its review day asks for an eye again', () => {
+    expect(stuckLine({ stuck: { reason: 'review_due', level: 'normal' } }, t)).toBe(
+      'пора пересмотреть решение',
+    );
   });
 
   test('no word of the interface says «проблема» or «задача»', () => {

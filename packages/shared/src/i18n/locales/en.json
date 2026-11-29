@@ -1459,7 +1459,8 @@
           "no_action": "nobody took it for over {{hours}} h",
           "no_movement": "no movement for over {{hours}} h",
           "long_watch": "the check is taking long",
-          "returns": "came back {{count}} times"
+          "returns": "came back {{count}} times",
+          "review_due": "time to review the decision"
         },
         "rule": {
           "task": "a staff task",

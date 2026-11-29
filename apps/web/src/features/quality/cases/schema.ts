@@ -41,6 +41,7 @@ export const STUCK_REASONS = [
   'no_movement',
   'long_watch',
   'returns',
+  'review_due',
 ] as const;
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
